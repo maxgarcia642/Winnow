@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-SL96l4rWHrZw+Vq7Muv1+eu1AA/PGE82QqhwR8TkYfEBAV31ikd+Q+2qZyUQK5kF'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Winnow — keep the signal, gently</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -140,10 +140,10 @@ a{color:var(--accent)}
         </select>
       </label>
       <label>Tier preset&nbsp;<select id="presetsel"></select></label>
-      <label title="First sweep keep/bin, then sort keepers into tiers"><input type="checkbox" id="twopass"> Two-pass (rough sweep first)</label>
+      <label title="First keep or set aside, then sort the keepers into tiers"><input type="checkbox" id="twopass"> Two-pass (rough sweep first)</label>
     </div>
     <div id="tierpreview" class="legend" aria-label="Tier preview"></div>
-    <p class="muted small">Tiers are yours to rename on the next screen. The trash bin keeps everything — nothing is ever deleted.</p>
+    <p class="muted small">Tiers are yours to rename on the next screen. Setting someone aside keeps them on your list — nothing is ever deleted.</p>
     <div class="row">
       <button id="startbtn" class="primary" disabled>Start triage →</button>
       <span id="startcount" class="tag"></span>
@@ -174,7 +174,7 @@ a{color:var(--accent)}
     <div class="hintlabel d" id="hint-d"></div>
   </div>
   <div class="legend" id="legend"></div>
-  <p class="muted small">Swipe or <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to sort · <span class="kbd">Space</span> or triple-tap = bin (kept, reviewable) · <span class="kbd">Z</span> undo · <span class="kbd">S</span> skip</p>
+  <p class="muted small">Swipe or <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to sort · <span class="kbd">Space</span> or triple-tap = <span id="binhint">Set Aside</span> (kept, reviewable) ·<span class="kbd">Z</span> undo · <span class="kbd">S</span> skip</p>
 </section>
 
 <!-- ============ RESULTS ============ -->
@@ -273,14 +273,20 @@ const WINNOW_VERSION = "1.0.0-rc.2";
 function mulberry32(seed){ let a = seed >>> 0; return function(){ a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function clamp(x, lo, hi){ return Math.max(lo, Math.min(hi, x)); }
 function arrayMove(arr, from, to){ const a = arr.slice(); const [x] = a.splice(from, 1); a.splice(to, 0, x); return a; }
-function csvEscape(v){ v = v == null ? "" : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+/* a cell that starts with = + - or @ would run as a formula in a spreadsheet, so quote it */
+function csvEscape(v){
+  v = v == null ? "" : String(v);
+  if (/^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/.test(v)) v = "'" + v;
+  return /[",\n\r']/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function safeHref(h){ h = String(h || "").trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(h) ? h : ""; }
 
 /* ---------- entry model ---------- */
 function makeEntry(username, opts){
   opts = opts || {};
-  const uname = String(username || "").trim();
+  const uname = String(username || "").trim().normalize("NFC");
   return { id: (opts.id || uname.toLowerCase()), username: uname, displayName: opts.displayName || "",
-           href: opts.href || "", ts: opts.ts || null, sources: opts.sources ? opts.sources.slice() : [] };
+           href: safeHref(opts.href), ts: opts.ts || null, sources: opts.sources ? opts.sources.slice() : [] };
 }
 /* merge entries from many imports; overlap = appears in followers AND following */
 function mergeEntries(lists){
@@ -293,10 +299,11 @@ function mergeEntries(lists){
       if (e.displayName && !m.displayName) m.displayName = e.displayName;
       if (e.href && !m.href) m.href = e.href;
       if (e.ts && !m.ts) m.ts = e.ts;
-      for (const r of (roles && roles.length ? roles : ["list"])) if (!m.sources.includes(r)) m.sources.push(r);
+      for (const r of e.sources.concat(roles || [])) if (r !== "list" && !m.sources.includes(r)) m.sources.push(r);
     }
   }
   const out = Array.from(map.values());
+  for (const m of out) if (!m.sources.length) m.sources.push("list");   // nobody said which list this came from
   return { entries: out, warnings };
 }
 function overlapOf(e){
@@ -314,7 +321,7 @@ function parsePaste(text){
     if (!s) continue; nonEmpty++;
     s = s.replace(/^[-•·*\u2022]+\s*/, "").replace(/^\d+[.)]\s*/, "").replace(/[,;]+$/, "").trim();
     // "Display Name (@handle)" pattern
-    const paren = s.match(/\(@([A-Za-z0-9._]+)\)/);
+    const paren = s.match(/\(@([^\s()]+)\)/);
     let uname = "", dname = "";
     if (paren){ uname = paren[1]; dname = s.slice(0, paren.index).trim(); }
     else {
@@ -367,7 +374,7 @@ function parseCSV(text){
   if (uCol < 0){ uCol = 0; start = 0; if (dCol === 0) dCol = -1; if (hCol === 0) hCol = -1; } // headerless: first col = username
   for (let r = start; r < rows.length; r++){
     const cells = rows[r];
-    const uname = String(cells[uCol] || "").trim().replace(/^@/, "");
+    const uname = String(cells[uCol] || "").trim().replace(/^'(?=[=+\-@])/, "").replace(/^@/, "");
     if (!uname){ errors.push({ line: r + 1, reason: "empty username cell" }); continue; }
     if (/\s/.test(uname) && dCol < 0){
       // whole cell looks like a display name; still keep it as username? refuse — report.
@@ -383,6 +390,9 @@ function parseCSV(text){
 }
 
 /* ---------- Instagram JSON (FR-1) with structure-seeking detector (FR-4) ---------- */
+/* newer exports leave "value" out and put the username in "title", or only in the link */
+function handleFromHref(h){ const m = /instagram\.com\/(?:_u\/)?([A-Za-z0-9._]+)/i.exec(String(h || "")); return m ? m[1] : ""; }
+function isRelationshipFile(name){ return /(^|\/)(followers|following)(_\d+)?\.json$/i.test(String(name || "")); }
 function igCollect(node, found, depth){
   if (depth > 8 || node == null) return;
   if (Array.isArray(node)){
@@ -418,20 +428,22 @@ function parseInstagramJSON(text, roleHint){
     for (const item of arr){
       for (const sld of item.string_list_data){
         total++;
-        const uname = String((sld && sld.value) || "").trim();
+        const title = typeof item.title === "string" ? item.title.trim() : "";
+        const uname = String((sld && sld.value) || title || handleFromHref(sld && sld.href) || "").trim();
         if (!uname){ errors.push({ line: total, reason: "entry with empty value" }); continue; }
         const key = uname.toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
         entries.push(makeEntry(uname, { href: sld.href || "", ts: sld.timestamp || null,
-          displayName: item.title && typeof item.title === "string" ? item.title : "" }));
+          displayName: title !== uname ? title : "" }));
       }
     }
   }
   return { entries, errors, total, role };
 }
 function roleFromFilename(name){
-  const n = String(name || "").toLowerCase();
+  /* the file itself, not its folder: Instagram keeps both lists in "followers_and_following/" */
+  const n = String(name || "").replace(/\\/g, "/").split("/").pop().toLowerCase();
   if (/follower/.test(n)) return "followers";
   if (/following/.test(n)) return "following";
   return "";
@@ -633,6 +645,8 @@ class SessionEngine {
       const li = this.queue.lastIndexOf(a.id);
       if (li >= 0){ this.queue.splice(li, 1); this.queue.splice(a.fromIndex, 0, a.id); }
     } else if (a.kind === "restore"){
+      const ri = this.queue.lastIndexOf(a.id);
+      if (ri >= this.cursor) this.queue.splice(ri, 1);   // take the re-queued copy back out
       this.assignments[a.id] = "bin";
     } else if (a.kind === "clearRank"){
       this.rankings[a.tierKey] = a.prev;
@@ -949,14 +963,30 @@ function toast(msg, undoFn){
   clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, undoFn ? 6000 : 2600);
 }
 function hideToast(){ $("#toast").style.display = "none"; }
-function modal(build){
-  const back = $("#modalback"), body = $("#modalbody");
-  body.innerHTML = "";
-  const close = () => { back.classList.remove("open"); };
+let openModal = null;                    // closes the dialog on screen, if there is one
+function modal(build, onClose){
+  if (openModal) openModal();
+  const back = $("#modalback"), body = $("#modalbody"), from = document.activeElement;
+  const close = () => {
+    if (openModal !== close) return;
+    openModal = null; back.classList.remove("open"); back.onclick = null;
+    document.removeEventListener("keydown", onKey, true);
+    if (from && from.isConnected) from.focus({ preventScroll: true });
+    if (onClose) onClose();
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key !== "Tab") return;         // keep Tab inside the dialog
+    const f = Array.from(body.querySelectorAll("a[href],button:not([disabled]),input:not([disabled]),select,textarea"));
+    const i = f.indexOf(document.activeElement), last = f.length - 1;
+    if (last >= 0 && (i < 0 || (e.shiftKey ? i === 0 : i === last))){ e.preventDefault(); f[e.shiftKey ? last : 0].focus(); }
+  };
+  body.innerHTML = ""; openModal = close;
   build(body, close);
+  const h = body.querySelector("h2"); if (h){ h.id = "modaltitle"; body.setAttribute("aria-labelledby", "modaltitle"); }
   back.classList.add("open");
   back.onclick = (e) => { if (e.target === back) close(); };
-  document.addEventListener("keydown", function esc(e){ if (e.key === "Escape"){ close(); document.removeEventListener("keydown", esc); } });
+  document.addEventListener("keydown", onKey, true);
   const f = body.querySelector("button, input, select"); if (f) f.focus();
   return close;
 }
@@ -1012,6 +1042,11 @@ async function persistNow(){
   if (!saveConsent) return;
   await store.set(saveKey(), S.serialize());
   $("#savestate") && renderSaveState();
+}
+async function startSaving(){
+  saveConsent = true;
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e){}   // ask the browser not to clear it
+  await persistNow();
 }
 let persistPending = false;
 function persistThrottled(){
@@ -1081,7 +1116,7 @@ async function handleFile(file){
       let hits = 0;
       for (const en of ents){
         const base = en.name.toLowerCase();
-        if (/(^|\/)followers(_\d+)?\.json$/.test(base) || /(^|\/)following\.json$/.test(base)){
+        if (isRelationshipFile(base)){
           hits++;
           const data = await zipExtract(buf, en);
           const text = new TextDecoder().decode(data);
@@ -1141,9 +1176,7 @@ $("#pastebtn").addEventListener("click", () => {
   $("#pastebox").value = "";
 });
 $("#demobtn").addEventListener("click", () => {
-  imported = [{ entries: makeFixture(42, 120), roles: [], label: "demo" }];
-  // demo fixture already carries sources on entries; merge respects them
-  imported[0].entries.forEach(e => {}); // sources embedded
+  imported = [{ entries: makeFixture(42, 120), roles: [], label: "demo" }];   // the fixture carries its own followers/following marks
   logImport("✓ demo dataset loaded — 120 fictional people (nothing real, nothing leaves)", "ok");
   refreshStartState();
 });
@@ -1187,7 +1220,7 @@ async function checkResume(){
 /* ---------- triage screen ---------- */
 const DIRS = ["l", "u", "r", "d"];       // left, up, right, down → tiers[0..3]
 function activeDirs(){
-  if (S.phase === "binary") return { l: { key: "keep", name: "Keep" }, r: { key: "bin", name: S.binName }, u: null, d: null };
+  if (S.phase === "binary") return { r: { key: "keep", name: "Keep" }, l: { key: "bin", name: S.binName }, u: null, d: null };
   return { l: { key: S.tiers[0].key, name: S.tiers[0].name }, u: { key: S.tiers[1].key, name: S.tiers[1].name },
            r: { key: S.tiers[2].key, name: S.tiers[2].name }, d: { key: S.tiers[3].key, name: S.tiers[3].name } };
 }
@@ -1196,6 +1229,7 @@ function tierColor(key){
   return i >= 0 ? TIER_COLORS[i] : "var(--bin)";
 }
 function renderLegend(){
+  $("#binhint").textContent = S.binName;
   const leg = $("#legend"); leg.innerHTML = "";
   const dirs = activeDirs();
   const arrows = { l: "←", u: "↑", r: "→", d: "↓" };
@@ -1250,10 +1284,12 @@ function renderCard(){
   attachGestures(cardEl);
 }
 function startTriage(){ show("screen-triage"); renderCard(); }
+let busy = false;                        // a card is flying off: ignore input until the next one is on screen
 function commitDirection(d){
+  if (busy) return;
   const dirs = activeDirs();
   const target = dirs[d];
-  if (!target){ toast("Two-pass sweep: only ← keep and → bin for now."); return; }
+  if (!target){ toast("Rough sweep: → keep or ← " + S.binName + " for now."); return; }
   flyOff(d, () => {
     const cur = S.current();
     S.assign(target.key);
@@ -1263,35 +1299,39 @@ function commitDirection(d){
   });
 }
 function doBin(){
-  if (S.phase === "binary"){ commitDirection("r"); return; }
+  if (busy) return;
+  if (S.phase === "binary"){ commitDirection("l"); return; }
   flyOff("w", () => {
     const cur = S.current();
     S.assign("bin");
     announce((cur ? cur.username : "") + " → " + S.binName);
     dirty = true; persistThrottled(); maybeAskConsent();
     renderCard();
-  }, true);
+  });
 }
-function flyOff(d, after, toBin){
-  if (!cardEl){ after(); return; }
-  if (reducedMotion()){ after(); return; }
+function flyOff(d, after){
+  if (!cardEl || reducedMotion()){ after(); return; }
+  busy = true;
   const off = { l: "translate(-120vw,0) rotate(-14deg)", r: "translate(120vw,0) rotate(14deg)",
                 u: "translate(0,-120vh)", d: "translate(0,120vh) rotate(6deg)",
                 w: "translate(42vw,-118vh) rotate(16deg)" }[d];
   cardEl.classList.add("animate");
   cardEl.style.transform = off; cardEl.style.opacity = "0";
-  setTimeout(after, 180);
+  setTimeout(() => { busy = false; after(); }, 180);
 }
 function doUndo(){
+  if (busy) return;
   if (S.undo()){ announce("Undone."); dirty = true; persistThrottled(); renderCard(); }
   else toast("Nothing to undo.");
 }
 function doSkip(){
+  if (busy) return;
   if (S.skip()){ announce("Skipped to end."); renderCard(); }
   else toast("Last card — nothing to skip behind.");
 }
-$("#undobtn").addEventListener("click", doUndo);
-$("#skipbtn").addEventListener("click", doSkip);
+/* after a mouse click let go of the button, so Space goes back to sorting cards */
+$("#undobtn").addEventListener("click", (e) => { doUndo(); if (e.detail) e.currentTarget.blur(); });
+$("#skipbtn").addEventListener("click", (e) => { doSkip(); if (e.detail) e.currentTarget.blur(); });
 $("#renamebtn").addEventListener("click", () => {
   modal((m, close) => {
     m.append(el("h2", { style: "margin-top:0" }, "Rename tiers"));
@@ -1311,12 +1351,17 @@ $("#renamebtn").addEventListener("click", () => {
 
 /* keyboard (FR-5): triage-screen scoped */
 document.addEventListener("keydown", (e) => {
-  if (!$("#screen-triage").classList.contains("active")) return;
-  if (e.repeat) return;
-  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (!$("#screen-triage").classList.contains("active") || openModal) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const map = { ArrowLeft: "l", ArrowUp: "u", ArrowRight: "r", ArrowDown: "d" };
-  if (map[e.key]){ e.preventDefault(); commitDirection(map[e.key]); }
-  else if (e.key === " "){ e.preventDefault(); doBin(); }
+  if (map[e.key]) e.preventDefault();    // no page scroll while a key is held down
+  if (e.repeat) return;
+  if (map[e.key]) commitDirection(map[e.key]);
+  else if (e.key === " "){
+    if (e.target && e.target.closest && e.target.closest("button, a, summary")) return;   // Space presses the focused button
+    e.preventDefault(); doBin();
+  }
   else if (e.key === "z" || e.key === "Z"){ e.preventDefault(); doUndo(); }
   else if (e.key === "s" || e.key === "S"){ e.preventDefault(); doSkip(); }
 });
@@ -1383,21 +1428,21 @@ function attachGestures(card){
 function maybeAskConsent(){
   if (saveConsent || consentAskedThisSession || S.decisions < 50) return;
   consentAskedThisSession = true;
+  /* keep the flow: an arrow key means "not now". It puts the question away and sorts nobody. */
+  const aside = (e) => {
+    if (!/^Arrow/.test(e.key)) return;
+    e.preventDefault(); e.stopPropagation(); close();
+    toast("No problem. You can save from the results screen.");
+  };
   const close = modal((m, closeFn) => {
     m.append(el("h2", { style: "margin-top:0" }, "Save progress on this device?"),
-      el("p", null, "If you say yes, your session — the people, your tier choices, and any rankings — is stored in this browser's local database on this device. It is never transmitted anywhere; there is nowhere to transmit it to. Anyone with access to this device and browser profile could read it. One tap wipes it."),
+      el("p", null, "If you say yes, your session (the people, your choices, and any rankings) is stored in this browser on this device, and nowhere else. Anyone who can use this browser profile could read it. One tap wipes it."),
+      el("p", { class: "muted small" }, "Safari clears a site's saved data after seven days without a visit, unless you add Winnow to your Home Screen. Download the JSON if you want a copy that lasts."),
       el("div", { class: "row" },
-        el("button", { class: "primary", onclick: async () => { saveConsent = true; await persistNow(); toast("Saving locally from now on."); closeFn(); } }, "Yes, save locally"),
-        el("button", { onclick: closeFn }, "No — keep in memory only")));
-  });
-  /* keep the flow: if the user keeps triaging on the keyboard, the ask steps aside */
-  const dismissOnTriage = (e) => {
-    if (["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", " "].includes(e.key)){
-      close(); toast("No problem — the save option lives on the results screen.");
-      document.removeEventListener("keydown", dismissOnTriage, true);
-    }
-  };
-  document.addEventListener("keydown", dismissOnTriage, true);
+        el("button", { class: "primary", onclick: async () => { closeFn(); await startSaving(); toast("Saving on this device from now on."); } }, "Yes, save here"),
+        el("button", { onclick: closeFn }, "No, keep it in memory only")));
+  }, () => document.removeEventListener("keydown", aside, true));
+  document.addEventListener("keydown", aside, true);
 }
 function finishTriage(){ dirty = true; persistThrottled(); renderResults(); }
 
@@ -1420,11 +1465,12 @@ function renderResults(){
   /* ranking guardrail intro (FR-26) — the honest framing of Section 7.6 */
   const anyRankable = S.tiers.some(t => S.tierMembers(t.key).length >= 2);
   const ri = $("#rankintro"); ri.innerHTML = "";
+  ri.style.display = anyRankable ? "" : "none";
   if (anyRankable){
     ri.append(el("b", { style: "font-family:var(--font-ui)" }, "Optional: order the people within a tier."),
       el("p", { class: "muted small", style: "margin:4px 0 0" },
         "Entirely optional — your triage is already complete. Rankings are private to this device, reversible in one tap, and there is no correct answer. Skip this freely."));
-  } else ri.style.display = "none";
+  }
   /* tier blocks */
   const box = $("#tierlists"); box.innerHTML = "";
   S.tiers.forEach((t, i) => {
@@ -1503,7 +1549,7 @@ function download(name, text, type){
 $("#dlcsv").addEventListener("click", () => download("winnow-" + S.mode + ".csv", exportCSV(S), "text/csv"));
 $("#dljson").addEventListener("click", () => download("winnow-" + S.mode + ".json", exportJSON(S), "application/json"));
 $("#copyjson").addEventListener("click", () => navigator.clipboard.writeText(exportJSON(S)).then(() => toast("JSON copied."), () => toast("Clipboard blocked — use Download.")));
-$("#savebtn").addEventListener("click", async () => { saveConsent = true; await persistNow(); renderSaveState(); toast("Saved on this device."); });
+$("#savebtn").addEventListener("click", async () => { await startSaving(); renderSaveState(); toast("Saved on this device."); });
 $("#wipebtn").addEventListener("click", async () => {
   await store.del("session:personal"); await store.del("session:professional");
   saveConsent = false; renderSaveState(); toast("All saved Winnow data wiped from this device.");
@@ -1609,40 +1655,31 @@ function makeReorderList(listEl, ids, opts){
     else if (grabbed === id && (e.key === "ArrowUp" || e.key === "ArrowDown")){ e.preventDefault(); moveBy(id, e.key === "ArrowUp" ? -1 : 1); }
     else if (grabbed === id && e.key === "Escape"){ e.preventDefault(); cancelGrab(id); }
   }
-  /* pointer drag */
+  /* pointer drag. Every move redraws the rows, so listen on the document: it outlives them. */
   function attachRowDrag(liEl, id){
-    const handle = liEl.querySelector(".handle");
-    let dragging = false, startY = 0;
-    handle.addEventListener("pointerdown", (e) => {
-      dragging = true; startY = e.clientY;
-      handle.setPointerCapture(e.pointerId);
-      liEl.classList.add("dragging");
+    liEl.querySelector(".handle").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      let moved = false;
+      const mark = () => { const li = listEl.querySelector('li[data-id="' + CSS.escape(id) + '"]'); if (li) li.classList.add("dragging"); };
+      const onMove = (ev) => {
+        const over = Array.from(listEl.children).find(r => { const b = r.getBoundingClientRect(); return ev.clientY >= b.top && ev.clientY <= b.bottom; });
+        const from = order.indexOf(id), to = over ? order.indexOf(over.getAttribute("data-id")) : -1;
+        if (to >= 0 && to !== from){ order = arrayMove(order, from, to); moved = true; render(); mark(); }
+      };
+      const onUp = () => {
+        document.removeEventListener("pointermove", onMove);
+        document.removeEventListener("pointerup", onUp);
+        document.removeEventListener("pointercancel", onUp);
+        if (!moved){ liEl.classList.remove("dragging"); return; }     // a plain click: let it toggle the grab
+        render(); focusHandle(id);
+        announce(label(id) + " moved to position " + (order.indexOf(id) + 1) + " of " + order.length + ".");
+        if (opts.onChange) opts.onChange(order.slice());
+      };
+      mark();
+      document.addEventListener("pointermove", onMove);
+      document.addEventListener("pointerup", onUp);
+      document.addEventListener("pointercancel", onUp);
     });
-    handle.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
-      const rows = Array.from(listEl.children);
-      const over = rows.find(r => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY <= b.bottom; });
-      if (over && over !== liEl){
-        const from = order.indexOf(id);
-        const to = order.indexOf(over.getAttribute("data-id"));
-        if (to >= 0 && to !== from){
-          order = arrayMove(order, from, to);
-          render();
-          const nl = listEl.querySelector('li[data-id="' + CSS.escape(id) + '"]');
-          if (nl){ nl.classList.add("dragging"); attachRedrag(nl); }
-        }
-      }
-    });
-    function attachRedrag(nl){
-      /* after re-render mid-drag, keep following the pointer via document listeners */
-    }
-    handle.addEventListener("pointerup", () => {
-      if (!dragging) return;
-      dragging = false;
-      render();
-      if (opts.onChange) opts.onChange(order.slice());
-    });
-    handle.addEventListener("pointercancel", () => { dragging = false; render(); });
   }
   render();
   return { get: () => order.slice(), set: (ids2) => { order = ids2.slice(); render(); }, render };
@@ -1776,7 +1813,8 @@ function openTopK(ids, tierKey){
   $("#topkcancel").onclick = () => renderResults();
   /* full-order path behind the honest cost notice (FR-21) */
   const worst = worstCaseTotal(n);
-  const noticeBtn = el("button", { class: "quiet", onclick: () => {
+  const stale = document.getElementById("topkfull"); if (stale) stale.remove();   // one button, for this circle only
+  const noticeBtn = el("button", { id: "topkfull", class: "quiet", onclick: () => {
     modal((m, close) => {
       m.append(el("h2", { style: "margin-top:0" }, "Fully order all " + n + "?"),
         el("p", null, "Honest cost: up to " + worst + " one-on-one choices (about " + Math.round(expectedTotal(n, 1)) + " typically). You can stop at any point and keep what's placed."),

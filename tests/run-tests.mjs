@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PAGES, inspect } from "../scripts/csp-hash.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
@@ -20,7 +21,8 @@ const factory = new Function(CORE + `
            parsePaste, csvRows, parseCSV, parseInstagramJSON, roleFromFilename,
            zipHasSupport, zipEntries, zipExtract, docxTextFromXml, makeFixture, PRESETS, CADENCES,
            SessionEngine, worstInsertCost, expectedInsertCost, worstCaseTotal, expectedTotal,
-           DuelRun, duelConsistent, RANK_THRESHOLDS, rankMethodsFor, exportCSV, exportJSON, importWinnowJSON };
+           DuelRun, duelConsistent, RANK_THRESHOLDS, rankMethodsFor, exportCSV, exportJSON, importWinnowJSON,
+           safeHref, isRelationshipFile };
 `);
 const W = factory();
 
@@ -162,6 +164,7 @@ section("Duel: bounds, consistency, anytime stop (FR-23 / gate G3)");
       const pair = d.currentPair();
       if (!pair) break;
       if (stopAt != null && steps >= stopAt) break;
+      if (steps > W.worstCaseTotal(n)) break;            // a broken search fails the bound check instead of running forever
       d.answer(value.get(pair.candidate) > value.get(pair.existing));
       steps++;
     }
@@ -311,9 +314,6 @@ section("DOCX text extraction (FR-15)");
 
 section("ZIP reader (FR-15)");
 {
-  if (typeof DecompressionStream === "undefined"){
-    console.log("  – DecompressionStream unavailable in this Node; browser-only path SKIPPED (guarded in app)");
-  }
   // build a minimal stored-method zip in memory and parse it
   function u16(v){ return [v & 255, (v >> 8) & 255]; }
   function u32(v){ return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255]; }
@@ -329,18 +329,60 @@ section("ZIP reader (FR-15)");
   const buf = new Uint8Array([...local, ...central, ...eocd]).buffer;
   const ents = W.zipEntries(buf);
   ok(ents.length === 1 && ents[0].name === name && ents[0].method === 0, "central directory parsed");
-  (async () => {
-    const data = await W.zipExtract(buf, ents[0]);
-    const text = new TextDecoder().decode(data);
-    const r = W.parseInstagramJSON(text, W.roleFromFilename(name));
-    ok(r.entries.length === 1 && r.entries[0].username === "zip_person" && r.role === "following", "stored entry extracted → parsed end-to-end");
-    finish();
-  })();
+  const data = await W.zipExtract(buf, ents[0]);
+  const text = new TextDecoder().decode(data);
+  const r = W.parseInstagramJSON(text, W.roleFromFilename(name));
+  ok(r.entries.length === 1 && r.entries[0].username === "zip_person" && r.role === "following", "stored entry extracted → parsed end-to-end");
+
+  // real exports are compressed: build a deflate entry and read it back
+  const raw = new TextEncoder().encode(JSON.stringify({ relationships_followers: [{ string_list_data: [{ value: "deflated_person" }] }] }));
+  const comp = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+  const dn = Array.from(new TextEncoder().encode("connections/followers_and_following/following_1.json"));
+  const dl = [0x50, 0x4b, 0x03, 0x04, ...u16(20), ...u16(0), ...u16(8), ...u16(0), ...u16(0), ...u32(0), ...u32(comp.length), ...u32(raw.length), ...u16(dn.length), ...u16(0), ...dn, ...comp];
+  const dc = [0x50, 0x4b, 0x01, 0x02, ...u16(20), ...u16(20), ...u16(0), ...u16(8), ...u16(0), ...u16(0), ...u32(0), ...u32(comp.length), ...u32(raw.length), ...u16(dn.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(0), ...dn];
+  const dz = new Uint8Array([...dl, ...dc, 0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(1), ...u16(1), ...u32(dc.length), ...u32(dl.length), ...u16(0)]).buffer;
+  const de = W.zipEntries(dz)[0];
+  const dt = new TextDecoder().decode(await W.zipExtract(dz, de));
+  ok(de.method === 8 && W.parseInstagramJSON(dt, "").entries[0].username === "deflated_person", "compressed (deflate) entry inflated and parsed");
+  ok(W.roleFromFilename(de.name) === "following", "role comes from the file, not from the followers_and_following folder");
 }
 
-function finish(){
-  console.log("\n========================================");
-  console.log("  " + pass + " passed · " + fail + " failed");
-  console.log("========================================");
-  process.exit(fail ? 1 : 0);
+section("Fixes since rc.2");
+{
+  const demo = W.mergeEntries([{ entries: W.makeFixture(42, 120), roles: [] }]).entries;
+  ok(["mutual", "follows you", "you follow"].every(k => demo.some(e => W.overlapOf(e) === k)), "demo people keep their followers/following marks when merged");
+  ok(W.mergeEntries([{ entries: [W.makeEntry("x")], roles: [] }]).entries[0].sources.join() === "list", "someone from an unlabelled list is marked as such");
+
+  const s = new W.SessionEngine().init(W.makeFixture(3, 3), {});
+  const first = s.current().id;
+  s.assign("bin"); s.assign("t1"); s.assign("t1");
+  s.restoreFromBin(first); s.undo();
+  ok(s.done() && s.assignments[first] === "bin" && s.queue.length === 3, "undoing a restore takes the person back out of the queue");
+
+  const titled = W.parseInstagramJSON(JSON.stringify({ relationships_following: [{ title: "title_person", string_list_data: [{ href: "https://www.instagram.com/_u/title_person", timestamp: 1 }] }] }), "");
+  ok(titled.entries[0].username === "title_person" && titled.entries[0].displayName === "" && titled.role === "following", "username read from the title in newer exports");
+  const linked = W.parseInstagramJSON(JSON.stringify([{ title: "", string_list_data: [{ href: "https://www.instagram.com/only.link" }] }]), "followers");
+  ok(linked.entries[0].username === "only.link", "username read from the link when nothing else has it");
+  ok(["following.json", "a/following_1.json", "followers_2.json"].every(W.isRelationshipFile) && !["close_friends.json", "following_hashtags.json", "followers.html"].some(W.isRelationshipFile), "numbered following files are found, look-alikes are not");
+
+  ok(W.csvEscape('=HYPERLINK("http://x")') === `"'=HYPERLINK(""http://x"")"`, "a formula in a name can't run in a spreadsheet");
+  ok(W.csvEscape("fern_glade") === "fern_glade" && W.csvEscape(12) === "12", "ordinary cells are unchanged");
+  ok(W.parseCSV("username\n'-dash").entries[0].username === "-dash", "the guard comes off again on import");
+  ok(W.makeEntry("a", { href: "javascript:alert(1)" }).href === "" && W.makeEntry("a", { href: "https://x.com/a" }).href === "https://x.com/a", "only http and https links are kept");
+  const odd = W.parsePaste("Ann Lee (@ann-lee)\nBo (@bo@social.example)");
+  ok(odd.entries[0].username === "ann-lee" && odd.entries[1].username === "bo@social.example", "hyphens and @user@server survive in (@handle)");
 }
+
+section("Content-Security-Policy");
+{
+  for (const page of PAGES){
+    const r = inspect(page);
+    ok(r.ok, page + " allows only its own script, by hash");
+    ok(!/script-src[^;"]*'unsafe-inline'/.test(r.raw), page + " has no 'unsafe-inline' for scripts");
+  }
+}
+
+console.log("\n========================================");
+console.log("  " + pass + " passed · " + fail + " failed");
+console.log("========================================");
+process.exit(fail ? 1 : 0);
