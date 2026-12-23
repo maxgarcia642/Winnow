@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: MIT
-   Opens the real pages in a real browser, goes through a whole session, connects a made-up account, and counts every request on the way,
-   the service worker's included (guide, chapter 20). Needs Chrome, Edge or Chromium, and nothing else.
+   Opens the real pages in a real browser, goes through a whole session, connects a made-up account, loads made-up export files, and counts every
+   request on the way, the service worker's included (guide, chapter 20). Needs Chrome, Edge or Chromium, and nothing else.
      node tests/browser.mjs
      CHROME=/path/to/chrome      if it isn't in the usual place
      AXE=/path/to/axe.min.js     also run axe-core's accessibility rules on every screen it comes to, in light and in dark
@@ -168,6 +168,18 @@ async function sweep(where){
   }
 }
 
+/* Every phone has a font of its own, and the font decides how many lines things take. "mobile" because a phone's scroll bar takes no room.
+   The screen stays that size afterwards. */
+async function smallPhone(what){
+  await cmd("Emulation.setDeviceMetricsOverride", { width: 375, height: 553, deviceScaleFactor: 1, mobile: true }); await see("innerWidth === 375");
+  for (const [font, name] of [["", "this computer's font"], ["Verdana, 'DejaVu Sans', sans-serif", "a wide font"]]){
+    await ev("(() => { document.documentElement.style.setProperty('--font', " + JSON.stringify(font) + "); dispatchEvent(new Event('resize')); scrollTo(0, 0); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))); })()");
+    const below = await ev("[...document.querySelectorAll('#legend button')].filter((b) => b.getBoundingClientRect().bottom > innerHeight).map((b) => b.innerText)");
+    ok(!below.length, "on a small phone " + what + " and all five piles are on the screen together, in " + name, below);
+  }
+  await ev("document.documentElement.style.removeProperty('--font')");
+}
+
 try {
   await connect();
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
@@ -205,14 +217,7 @@ try {
   const edges = await ev("[...document.querySelectorAll('#tierpreview .cell')].map((c) => getComputedStyle(c).borderLeftColor)");
   ok(edges.length === 5 && new Set(edges).size === 5, "five piles, each with its own colour", edges);
   await click("#startbtn"); await showing("triage"); await sweep("Cards");
-  /* every phone has a font of its own, and the font decides how many lines things take */
-  await cmd("Emulation.setDeviceMetricsOverride", { width: 375, height: 553, deviceScaleFactor: 1, mobile: false }); await see("innerWidth === 375");
-  for (const [font, name] of [["", "this computer's font"], ["Verdana, 'DejaVu Sans', sans-serif", "a wide font"]]){
-    await ev("(() => { document.documentElement.style.setProperty('--font', " + JSON.stringify(font) + "); dispatchEvent(new Event('resize')); scrollTo(0, 0); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))); })()");
-    const below = await ev("[...document.querySelectorAll('#legend button')].filter((b) => b.getBoundingClientRect().bottom > innerHeight).map((b) => b.innerText)");
-    ok(!below.length, "on a small phone the card and all five piles are on the screen together, in " + name, below);
-  }
-  await ev("document.documentElement.style.removeProperty('--font')");
+  await smallPhone("the card");
   /* there the card fills the screen's width. Hold it to the right, look, and bring it back. */
   const card = await ev("(() => { scrollTo(0, 0); const r = document.querySelector('.tiercard').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height * 0.7 }; })()");
   const hold = (type, by) => cmd("Input.dispatchMouseEvent", { type, x: card.x + by, y: card.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
@@ -300,6 +305,23 @@ try {
   const asks = requests.slice(from).filter((r) => !r.url.startsWith(site));
   ok(asks.length && asks.every((r) => r.by === "connector" && r.url.startsWith("https://api.github.com/")), "only the connector went online, and only to GitHub (" + asks.length + " requests)", asks);
   ok(!errors.length, "no errors in either console", errors); errors.length = 0;
+
+  console.log("\n== Files from two exports, all at once ==");
+  from = requests.length; await open(site);
+  const insta = (...names) => names.map((value) => ({ string_list_data: [{ value, href: "https://www.instagram.com/" + value, timestamp: 1.6e9 }] }));
+  const files = {
+    "following.json": JSON.stringify({ relationships_following: insta("ada.moss", "bram.quill") }),
+    "followers_1.json": JSON.stringify(insta("bram.quill", "cleo.reed")),
+    "Connections.csv": "First Name,Last Name,URL,Email Address,Company,Position,Connected On\nDr. Fern-Marguerite,Alder-Quillfeather of Lower Mossbridge on the Long and Winding River,https://www.linkedin.com/in/fern-alder,,"
+      + "The Long Way Round Press and Allotment Society of Lower Mossbridge,Printer of small books and large maps of places that do not exist,05 Mar 2021\n" };
+  await ev("(() => { const box = document.querySelector('#fileinput'), all = new DataTransfer(); for (const [name, text] of Object.entries(" + JSON.stringify(files) + ")) all.items.add(new File([text], name)); box.files = all.files; box.dispatchEvent(new Event('change')); })()");
+  await see("document.querySelectorAll('#importlog > *').length >= 3");
+  ok(/^4 people/.test(await words("#startcount")), "three files make four people, and whoever is in two of them is there once", await words("#importlog"));
+  await choose("#presetsel", "dunbar"); await click("#startbtn"); await showing("triage");
+  while (!/Fern/.test(await words(".tiercard"))) await next("ArrowRight", "#statbar", "triage");
+  await sweep("A card with a link to the profile");
+  await smallPhone("a card with a long name and job"); await cmd("Emulation.clearDeviceMetricsOverride");
+  ok(requests.slice(from).every((r) => r.url.startsWith(site)), "and nobody was asked about any of them", requests.slice(from));
 
   console.log("\n== A platform nobody can connect to ==");
   from = requests.length;
