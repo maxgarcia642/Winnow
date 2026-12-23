@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-roIcWf2LQLtHsb86DIufOi6FSmbGtv/SWFwX7xzgEbaJJRhFTYs38Ma8kSxnYy0q'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-B3jepzfV9M/eKa5O0G2bq6Xll6WaY1uvP7yCI8ySP26BOzJ0QiihB4Cr3afD6n2Y'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Winnow connector</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -57,7 +57,7 @@ function clean(s, max){
   const chars = Array.from(s); return chars.length > (max || 200) ? chars.slice(0, (max || 200) - 1).join("") + "…" : s;
 }
 function htmlToText(h){
-  return clean(String(h || "").replace(/<br\s*\/?>|<\/p>/gi, " ").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&#39;|&apos;/g, "'")
+  return clean(String(h || "").replace(/<br\s*\/?>|<\/p>/gi, " ").replace(/<[^>]*(?:>|$)/g, "").replace(/&nbsp;/g, " ").replace(/&#39;|&apos;/g, "'")
     .replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"), 180);
 }
 

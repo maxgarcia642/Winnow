@@ -73,6 +73,8 @@ export async function connectorTests(ok, section){
     ok(C.didDocUrl("did:plc:aaaaaaaaaaaaaaaaaaaaaaaa").startsWith("https://plc.directory/") && C.didDocUrl("did:web:fern.example") === "https://fern.example/.well-known/did.json" && C.didDocUrl("did:web:localhost%3A8080") === "", "account addresses resolve to https only");
     ok(C.clean("a\u202eb\u0000 c\n\nd") === "ab c d" && C.clean("x".repeat(300)).length === 200, "hidden and direction-flipping characters are stripped, long text is cut");
     ok(C.htmlToText("<p>Hi <b>you</b></p><p>&lt;script&gt; &amp; co</p>") === "Hi you <script> & co", "profile HTML becomes plain text");
+    const t0 = performance.now(), junk = C.htmlToText("Hi <b" + "<".repeat(1e5));
+    ok(junk === "Hi" && performance.now() - t0 < 2000, "a profile full of broken tags can't freeze the page");
     const H = (o) => new Headers(o), now = 1700000000000;
     ok(C.waitFor(H({ "retry-after": "30" }), now) === 30000 && C.waitFor(H({ "ratelimit-reset": String(now / 1000 + 90) }), now) === 90000 && C.waitFor(H({ "x-ratelimit-reset": new Date(now + 5000).toISOString() }), now) === 5000 && C.waitFor(H({}), now) === 60000, "wait times read in all three styles, a minute when unsaid");
     ok(C.nextLink('<https://a.example/2>; rel="next", <https://a.example/0>; rel="prev"', "https://a.example") === "https://a.example/2" && C.nextLink('<https://evil.example/2>; rel="next"', "https://a.example") === "", "next-page links are followed only on the same server");

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-Rqm72YC6lQS302YfVvdJHMml3pY9c3hvQeylvZfObDLIAZPyeuq/gwZcN83awKoO'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-kOQ+uqEEXPWLHweijuoZTCo/dE38B6/YCMZvKU6ePquJr0vFBfIOlrcUTWfuREsD'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Winnow with Maxfolio</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -158,7 +158,7 @@ a{color:var(--accent)}
     <p class="muted small">Opens a second window that loads your lists. When you've finished swiping, that window makes the changes for you.</p>
     <h3>Or load an export file</h3>
     <p class="muted small">For Instagram, X, TikTok, LinkedIn, YouTube and Facebook. Winnow can't press the buttons there, so when you've finished swiping it takes you to each profile and keeps count.</p>
-    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop export files here or press Enter to browse">
+    <div id="drop" class="drop" tabindex="0" role="button">
       Drop files here, or click to browse. Export <b>ZIP</b>s work as they are; so do <b>JSON</b>, <b>CSV</b>, <b>JS</b>, <b>DOCX</b> and <b>TXT</b>.
       <input id="fileinput" type="file" multiple class="visually-hidden" tabindex="-1" aria-hidden="true" accept=".json,.csv,.zip,.docx,.txt,.js">
     </div>
@@ -304,11 +304,11 @@ a{color:var(--accent)}
 <!-- TOP-K -->
 <section id="screen-topk" class="screen" aria-labelledby="topkhead">
   <h1 id="topkhead"></h1>
-  <p class="muted small">Pick your top <input id="kval" type="number" min="1" style="width:70px"> — everyone else simply stays unranked. That's the honest design for a tier this size.</p>
+  <p class="muted small">Pick your top <input id="kval" type="number" min="1" aria-label="How many people to pick" style="width:70px"> — everyone else simply stays unranked. That's the honest design for a tier this size.</p>
   <div class="row" style="align-items:flex-start">
     <div style="flex:1;min-width:260px">
       <h3>Pool</h3>
-      <input type="text" id="poolfilter" placeholder="filter…" style="width:100%">
+      <input type="text" id="poolfilter" placeholder="filter…" aria-label="Filter by name" style="width:100%">
       <ol class="rlist" id="pool"></ol>
     </div>
     <div style="flex:1;min-width:260px">
@@ -454,7 +454,7 @@ function parsePaste(text){
   for (let i = 0; i < lines.length; i++){
     let raw = lines[i]; let s = raw.trim();
     if (!s) continue; nonEmpty++;
-    s = s.replace(/^[-•·*\u2022]+\s*/, "").replace(/^\d+[.)]\s*/, "").replace(/[,;]+$/, "").trim();
+    s = s.slice(0, 1000).replace(/^[-•·*\u2022]+\s*/, "").replace(/^\d+[.)]\s*/, "").replace(/[,;]+$/, "").trim();      // cut first: thousands of commas would freeze the page
     // "Display Name (@handle)" pattern
     const paren = s.match(/\(@([^\s()]+)\)/);
     let uname = "", dname = "", link = null;
@@ -1748,11 +1748,12 @@ function doSkip(){
 /* after a mouse click let go of the button, so Space goes back to sorting cards */
 onClick("#undobtn", (e) => { doUndo(); if (e.detail) e.currentTarget.blur(); });
 onClick("#skipbtn", (e) => { doSkip(); if (e.detail) e.currentTarget.blur(); });
-onClick("#renamebtn", () => {
+onClick("#renamebtn", (e) => {
+  if (e.detail) e.currentTarget.blur();      // or Space would open this again after a click, instead of sorting
   modal((m, close) => {
     m.append(el("h2", null, "Rename piles"));
     const inputs = S.tiers.map((t, i) => {
-      const inp = el("input", { type: "text", value: t.name, style: "width:100%;margin:4px 0;border-left:6px solid " + TIER_COLORS[i] });
+      const inp = el("input", { type: "text", value: t.name, "aria-label": "New name for " + t.name, style: "width:100%;margin:4px 0;border-left:6px solid " + TIER_COLORS[i] });
       m.append(inp); return inp;
     });
     m.append(el("div", { class: "row", style: "margin-top:12px" },
@@ -1907,12 +1908,12 @@ function drawResults(){
         !swipe && ids.length >= 2 ? el("button", { onclick: () => openRankRouter(t.key) }, rk ? "Re-rank" : "Rank ⇅") : null,
         rk ? el("button", { class: "quiet", onclick: () => {
               S.clearRanking(t.key); touched();
-              toast("Ranking cleared for " + t.name + ".", () => { S.undo(); renderResults(); });
+              toast("Ranking cleared for " + t.name + ".", () => { S.undo(); touched(); renderResults(); });
               renderResults();
             } }, "Clear ranking") : null));
     const panel = el("div", { class: "panel tierblock", style: "border-left-color:" + TIER_COLORS[i] }, head);
     if (S.mode === "professional"){
-      const sel = el("select", { onchange: (e) => { S.cadence[t.key] = e.target.value; touched(); } });
+      const sel = el("select", { "aria-label": "Contact cadence for " + t.name, onchange: (e) => { S.cadence[t.key] = e.target.value; touched(); } });
       for (const c of CADENCES) sel.append(el("option", { value: c, selected: (S.cadence[t.key] || "") === c ? "" : null }, c || "no cadence"));
       panel.append(el("div", { class: "row small muted", style: "margin-top:6px" }, "Contact cadence: ", sel));
     }
@@ -1936,7 +1937,7 @@ function drawResults(){
   binIds.slice(0, 200).forEach(id => {
     bl.append(personLine(id, null, el("button", { class: "quiet small", onclick: () => {
       S.restoreFromBin(id); touched();
-      toast(nameOf(S.byId.get(id)) + " back in the queue.", () => { S.undo(); renderResults(); });
+      toast(nameOf(S.byId.get(id)) + " back in the queue.", () => { S.undo(); touched(); renderResults(); });
       if (!S.done()) startTriage(); else renderResults();
     } }, "restore ↩")));
   });
@@ -2105,7 +2106,7 @@ function makeReorderList(listEl, ids, opts){
                         onclick: () => { order = order.filter(x => x !== id); if (opts.onRemove) opts.onRemove(id); render(); } }, "✕") : null));
       attachRowDrag(liEl, id);
       liEl.querySelector(".handle").addEventListener("keydown", (e) => keyHandle(e, id));
-      liEl.querySelector(".handle").addEventListener("click", (e) => { /* click = grab toggle for switch users */ toggleGrab(id, liEl); });
+      liEl.querySelector(".handle").addEventListener("click", (e) => { /* click = grab toggle for switch users */ toggleGrab(id); });
       listEl.append(liEl);
     });
   }

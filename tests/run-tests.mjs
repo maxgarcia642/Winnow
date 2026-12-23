@@ -47,6 +47,8 @@ section("Paste parser (FR-2)");
   ok(r.errors.some(e => e.reason.includes("duplicate")), "duplicate reported, not silently dropped");
   ok(r.errors.some(e => e.reason.includes("no @handle")), "spaced junk reported as ambiguous, not mangled");
   ok(r.entries.length + r.errors.length === r.total, "accounting: parsed + reported = total non-empty");
+  const t0 = performance.now(); W.parsePaste(",".repeat(1e5) + "x");
+  ok(performance.now() - t0 < 2000, "a line with 100,000 commas doesn't freeze the page");
 }
 
 section("CSV parser (FR-2)");

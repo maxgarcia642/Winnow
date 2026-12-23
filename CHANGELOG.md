@@ -38,6 +38,9 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - After "Start over", loading a Winnow file replaced the session you had saved.
 - A file dropped next to the drop box made the browser open it and leave the page. Now you can drop it anywhere on the start screen.
 - On narrow phones the start screen was wider than the screen once people were loaded.
+- A pasted line with thousands of commas froze the page.
+- For screen readers and voice control, the drop box is now called what's written on it, and the boxes for top picks, pile names and contact cadence have names.
+- The Undo in "Ranking cleared" and "back in the queue" messages wasn't saved.
 
 ## Unreleased (build guide, 2026-11-24)
 - `docs/Winnow-Build-Guide.docx`: a 77-page, step-by-step build guide written against rc.2, with 217 verified sources. It records twelve findings (including the one-slot pointer drag in the reorder list, duplicate top-K buttons, `following_1.json`, CSV formula injection and `'unsafe-inline'`) with fixes tested on a scratch copy. The app itself is unchanged.
