@@ -1,12 +1,14 @@
 <!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-pjZL1oXzNz0tkHl4RgcwW+blxOV5TuaNDMBTl4mZ+sjA9RStwFaRuLZgUisqwteI'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-L5Xvimxldh8JGu9kR2Rhp7LkKHmFzU7sSgABsn5DUsS7auBmtot70uPusoUxSp8F'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Winnow with Maxfolio</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#d7d7d9">
 <style>
 :root{
@@ -14,8 +16,9 @@
   --accent:#09646b; --on:#fff; --accent-soft:#e3f1f2; --rust:#9a3f2b; --rust-soft:#f6e6e1;
   --t1:#09646b; --t2:#7a3fb5; --t3:#9a5200; --t4:#c02a62; --bin:#5f666c;
   --radius:10px; --shadow:0 10px 30px rgba(43,47,52,.12), 0 2px 8px rgba(43,47,52,.08);
-  --font:'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+  --font:'Segoe UI', system-ui, -apple-system, Arial, sans-serif; color-scheme:light dark;
 }
+:root:has(.mx){color-scheme:light}
 @media (prefers-color-scheme: dark){
   :root{ --ink:#e7eaec; --paper:#14181a; --card:#1c2022; --muted:#a6aeb4; --line:#3a4145; --brand:#dfe3e6; --bar:#2b3034; --edge:#7b858f;
     --accent:#62c6ce; --on:#0c1c1e; --accent-soft:#17343a; --rust:#e6a184; --rust-soft:#3a2620; --t1:#3fa9b2; --t2:#9a78e0; --t3:#c9821f; --t4:#e0608f; --bin:#a6aeb4; }
@@ -31,11 +34,11 @@ button.danger{color:var(--rust);border-color:var(--rust)}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible,[tabindex]:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--rust);outline-offset:2px}
 .wrap{max-width:880px;margin:0 auto;padding:20px 16px 60px}
-h1{font-size:22px;line-height:1.25;margin:.2em 0;color:var(--brand)}
+h1{font-size:22px;line-height:1.25;margin:.2em 0;color:var(--brand)} h1[tabindex]:focus-visible{outline:0}
 #appname,#mxhead{font-size:28px}
 h2{font-size:20px;margin:0 0 .4em;color:var(--accent)}
 h2.plain{display:inline;font-size:17px;color:inherit}
-h3{font-size:16px;margin:1em 0 .3em;color:var(--brand)}
+h3,#screen-topk h2{font-size:16px;margin:1em 0 .3em;color:var(--brand)}
 p{margin:.5em 0} .muted{color:var(--muted);font-size:14px} .small{font-size:13px}
 .screen{display:none} .screen.active{display:block}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -45,10 +48,10 @@ p{margin:.5em 0} .muted{color:var(--muted);font-size:14px} .small{font-size:13px
 .badge.rust{background:var(--rust-soft);color:var(--rust)} .badge:empty{display:none}
 .tag{font-size:12px;color:var(--muted)}
 hr{border:0;border-top:1px solid var(--line);margin:18px 0}
-textarea{width:100%;min-height:110px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
-input[type=text],input[type=number],select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+textarea{width:100%;min-height:110px;background:var(--card);border:1px solid var(--edge);border-radius:10px;padding:10px}
+input[type=text],input[type=number],select{background:var(--card);border:1px solid var(--edge);border-radius:8px;padding:7px 10px}
 select,label{max-width:100%}
-.drop{border:2px dashed var(--line);border-radius:var(--radius);padding:22px;text-align:center;color:var(--muted);transition:border-color .15s}
+.drop{border:2px dashed var(--edge);border-radius:var(--radius);padding:22px;text-align:center;color:var(--muted);transition:border-color .15s}
 .drop.over{border-color:var(--accent);color:var(--accent)}
 .filelist{font-size:13px}
 .err{color:var(--rust)} .ok{color:var(--accent)}
@@ -81,23 +84,23 @@ select,label{max-width:100%}
 summary{cursor:pointer;color:var(--accent)} details ul{margin:6px 0;padding-left:20px}
 .tierblock{border-left:6px solid var(--line)}
 .entryline{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
-.entryline:last-child{border-bottom:0}
+.entryline:last-child{border-bottom:0} .entryline>span:first-child{overflow-wrap:anywhere} .entryline button{padding:1px 8px;min-height:26px} #presetwhy:empty{display:none}
 .ranknum{display:inline-block;min-width:26px;color:var(--rust);font-weight:700}
 /* ---- reorder ---- */
 .rlist{list-style:none;margin:8px 0;padding:0}
-.rlist li{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}
+.rlist li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}
 .rlist li.dragging{opacity:.45}
 .rlist li.grabbed{border-color:var(--rust);box-shadow:0 0 0 2px var(--rust-soft)}
 .rlist .handle{cursor:grab;border:0;background:transparent;font-size:17px;padding:2px 6px;touch-action:none}
 .rlist .pos{min-width:30px;text-align:right;color:var(--rust);font-weight:700}
-.rlist .grow{flex:1;word-break:break-all}
+.rlist .grow{flex:1 1 130px;overflow-wrap:anywhere} .rlist .step{padding:2px 9px}
 @media (prefers-reduced-motion: reduce){
-  .tiercard.animate, .drop, .rlist li{transition:none!important}
+  .tiercard.animate, .drop, .rlist li, #mxswitch i::after{transition:none!important}
 }
 /* ---- duel ---- */
-.duelpair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.duelpair{touch-action:pan-y;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
 .duelcard{background:var(--card);border:2px solid var(--line);border-radius:16px;min-height:170px;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;padding:16px;font-weight:700;font-size:20px;word-break:break-all;text-align:center;box-shadow:var(--shadow)}
+  align-items:center;justify-content:center;padding:16px;font-weight:700;font-size:20px;overflow-wrap:anywhere;text-align:center;box-shadow:var(--shadow)}
 .duelcard:hover{border-color:var(--accent)}
 /* ---- modal / toast ---- */
 .modalback{position:fixed;inset:0;background:rgba(20,24,28,.55);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
@@ -115,10 +118,11 @@ summary{cursor:pointer;color:var(--accent)} details ul{margin:6px 0;padding-left
 #mxswitch i{position:relative;width:38px;height:20px;border:2px solid var(--edge);border-radius:99px;background:var(--card)}
 #mxswitch i::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:99px;background:var(--edge);transition:transform .15s}
 #mxswitch[aria-checked=true] i::after{transform:translateX(18px);background:var(--accent)}
+#helpbtn{margin-left:auto;border:2px solid currentColor;border-radius:99px;background:none;font-weight:700;padding:3px 11px}
 /* ---- Maxfolio: a parody of an older web, after 98.css and 7.css. Always light. ---- */
 body.mx{--ink:#111;--paper:#fff;--card:#fff;--muted:#3c3c3c;--line:#bbb;--brand:#111;--edge:#404040;--accent:#004ea1;--on:#fff;--accent-soft:#dbe7f6;--rust:#8a1c0e;--rust-soft:#f7dfda;
   --t1:#004ea1;--t2:#a61e6e;--t3:#8a5a00;--bin:#444;--radius:0;--shadow:3px 3px 0 rgba(0,0,0,.35);--font:Tahoma,Verdana,Geneva,sans-serif;background:teal}
-.mx .bar,.mx .tiercard::before{background:linear-gradient(90deg,#004ea1,#2477c9);color:#fff} .mx .bar svg,.mx #mxswitch{color:#fff}
+.mx .bar,.mx .tiercard::before{background:linear-gradient(90deg,#004ea1,#2477c9);color:#fff} .mx .bar svg,.mx #mxswitch{color:#fff} .mx .bar button:focus-visible{outline-color:#fff}
 .mx .wrap{background:#c3c3c3;margin:14px auto;padding-bottom:20px}
 .mx .wrap,.mx .panel,.mx .tiercard,.mx .modal,.mx .wrap button{border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0}
 .mx .wrap button:not(.primary){background:#d7d7d9;color:#111} .mx .wrap button:active:enabled{border-color:#404040 #fff #fff #404040} .mx .wrap .cell{border-left-width:6px}
@@ -136,8 +140,9 @@ a{color:var(--accent)}
 <header class="bar"><div>
   <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 2h13v10.5h-13zM1.5 14h17v4.2h-17zM11.5 16.1h1.6m1.4 0h1.4"/><path d="M5.8 4.3h8.4v5.9H5.8z" fill="currentColor"/></svg>
   WINNOW <span>with</span> <button id="mxswitch" role="switch" aria-checked="false" title="A parody network to practise on. Nobody in it is real.">Maxfolio<i></i></button>
+  <button id="helpbtn" aria-label="Help" title="Help">?</button>
 </div></header>
-<div class="wrap">
+<main class="wrap">
 
 <!-- LANDING -->
 <section id="screen-landing" class="screen active" aria-labelledby="appname">
@@ -160,12 +165,12 @@ a{color:var(--accent)}
     <h3>Or load an export file</h3>
     <p class="muted small">For Instagram, X, TikTok, LinkedIn, YouTube and Facebook. Winnow can't press the buttons there, so when you've finished swiping it takes you to each profile and keeps count.</p>
     <div id="drop" class="drop" tabindex="0" role="button">
-      Drop files here, or click to browse. Export <b>ZIP</b>s work as they are; so do <b>JSON</b>, <b>CSV</b>, <b>JS</b>, <b>DOCX</b> and <b>TXT</b>.
-      <input id="fileinput" type="file" multiple class="visually-hidden" tabindex="-1" aria-hidden="true" accept=".json,.csv,.zip,.docx,.txt,.js">
+      Drop files here, or click to browse. Export <b>ZIP</b>s work as they are; so do <b>JSON</b>, <b>CSV</b>, <b>JS</b>, <b>HTML</b>, <b>DOCX</b> and <b>TXT</b>.
     </div>
+    <input id="fileinput" type="file" multiple hidden accept=".json,.csv,.zip,.docx,.txt,.js,.html">
     <details class="small"><summary>Where do I get the file?</summary>
       <ul>
-        <li><b>Instagram</b>: Settings → Accounts Center → Your information and permissions → Download your information. Choose JSON.</li>
+        <li><b>Instagram</b>: Settings → Accounts Center → Your information and permissions → Download your information. Choose JSON. HTML should work too.</li>
         <li><b>X</b>: Settings → Your account → Download an archive of your data. X leaves names out of it, so cards show an account number and a link.</li>
         <li><b>TikTok</b>: Settings → Account → Download your data. Choose JSON.</li>
         <li><b>LinkedIn</b>: Settings → Data privacy → Get a copy of your data → Connections.</li>
@@ -199,7 +204,8 @@ a{color:var(--accent)}
       <label id="whowrap" style="display:none">Go through&nbsp;<select id="whosel"></select></label>
       <label title="First keep or set aside, then sort the keepers into tiers"><input type="checkbox" id="twopass"> Two-pass (rough sweep first)</label>
     </div>
-    <div id="tierpreview" class="legend" aria-label="Tier preview"></div>
+    <div id="tierpreview" class="legend" role="group" aria-label="Your piles"></div>
+    <p class="muted small" id="presetwhy"></p>
     <p class="muted small">You can rename these on the next screen. Swiping only sorts: nothing changes on any account until you've seen the full list and said so.</p>
     <div class="row">
       <button id="startbtn" class="primary" disabled>Start swiping →</button>
@@ -241,6 +247,8 @@ a{color:var(--accent)}
     <h1 id="reshead">Winnowed.</h1>
     <div class="row">
       <button id="morebtn" class="primary"></button>
+      <button id="resundo">↶ Undo</button>
+      <label class="small">Export&nbsp;<select id="whichpile"></select></label>
       <button id="dlcsv">Download CSV</button>
       <button id="dljson">Download JSON</button>
       <button id="copyjson" class="quiet">Copy JSON</button>
@@ -283,7 +291,8 @@ a{color:var(--accent)}
     <button id="reodone" class="primary">Done — save order</button>
     <button id="reocancel" class="quiet">Cancel</button>
   </div>
-  <p class="muted small">Keyboard: <span class="kbd">Tab</span> to a handle, <span class="kbd">Space</span> grab, <span class="kbd">↑</span><span class="kbd">↓</span> move, <span class="kbd">Space</span> drop, <span class="kbd">Esc</span> cancel — or use each row's “move to…” box.</p>
+  <div class="row"><button id="reoduel" class="quiet"></button><button id="reotop" class="quiet">Or only pick a top few</button></div>
+  <p class="muted small">Keyboard: <span class="kbd">Tab</span> to a handle, <span class="kbd">Space</span> grab, <span class="kbd">↑</span><span class="kbd">↓</span> move, <span class="kbd">Space</span> drop, <span class="kbd">Esc</span> cancel — or each row's ↑ ↓ buttons and “move to” box.</p>
 </section>
 
 <!-- DUEL -->
@@ -298,23 +307,24 @@ a{color:var(--accent)}
   <div class="row">
     <button id="duelundo">↶ Undo choice</button>
     <button id="duelstop">Stop here — keep what's placed</button>
+    <button id="dueldrag" class="quiet">Drag the list instead</button>
     <button id="duelcancel" class="quiet">Cancel (discard)</button>
   </div>
-  <p class="muted small"><span class="kbd">←</span> left · <span class="kbd">→</span> right · stopping early keeps a valid partial order.</p>
+  <p class="muted small">Tap one, swipe towards them, or press <span class="kbd">←</span> <span class="kbd">→</span> · <span class="kbd">Z</span> undo · stopping early keeps a valid partial order.</p>
 </section>
 
 <!-- TOP-K -->
 <section id="screen-topk" class="screen" aria-labelledby="topkhead">
   <h1 id="topkhead"></h1>
-  <p class="muted small">Pick your top <input id="kval" type="number" min="1" aria-label="How many people to pick" style="width:70px"> — everyone else simply stays unranked. That's the honest design for a tier this size.</p>
+  <p class="muted small">Pick your top <input id="kval" type="number" min="1" aria-label="How many people to pick" style="width:70px"> — everyone else simply stays unranked.</p>
   <div class="row" style="align-items:flex-start">
     <div style="flex:1;min-width:260px">
-      <h3>Pool</h3>
+      <h2>Pool</h2>
       <input type="text" id="poolfilter" placeholder="filter…" aria-label="Filter by name" style="width:100%">
       <ol class="rlist" id="pool"></ol>
     </div>
     <div style="flex:1;min-width:260px">
-      <h3>Your top picks (drag or keyboard to order)</h3>
+      <h2>Your top picks (drag or keyboard to order)</h2>
       <ol class="rlist" id="picked"></ol>
     </div>
   </div>
@@ -332,8 +342,9 @@ a{color:var(--accent)}
   <div class="panel" id="mxmeter"></div>
   <div class="panel">
     <h2>When do you post?</h2>
-    <p>This part is about you. Load your export from Instagram, X, Facebook, TikTok, LinkedIn, Reddit or Mastodon. Only the times are read, never the words, and nothing is kept.</p>
-    <button id="mxload">Choose a file</button><input id="mxfile" type="file" class="visually-hidden" tabindex="-1" aria-hidden="true" accept=".zip,.json,.js,.csv">
+    <p>This part is about you. Load your export from Instagram, X, Facebook, TikTok, LinkedIn, Reddit or Mastodon. Only the times are used, never the words, and nothing is kept.</p>
+      <details class="small"><summary>Where do I get the file?</summary><p>It's the same export as for your lists: the steps are on Winnow's first screen. Ask for your posts too, as JSON where you can choose. LinkedIn: ask for the larger archive. Reddit: Settings → Privacy → Request a copy of your data. Mastodon: Preferences → Import and export → Request your archive.</p></details>
+    <button id="mxload">Choose a file</button><input id="mxfile" type="file" hidden accept=".zip,.json,.js,.csv">
     <div id="mxposts" aria-live="polite"></div>
   </div>
   <p class="muted small">Your own list is waiting behind the switch, and nothing you do here touches it. Nothing here is saved.</p>
@@ -344,7 +355,7 @@ a{color:var(--accent)}
 <div id="toast" role="status"></div>
 <div id="live" class="visually-hidden" aria-live="polite"></div>
 
-</div>
+</main>
 <script>
 "use strict";
 /* ===CORE-START===  pure logic · no DOM · extracted & run by tests    */
@@ -620,18 +631,26 @@ function roleFromFilename(name){
 
 /* ---------- other platforms' export files ---------- */
 /* the files worth opening inside an export ZIP */
-const EXPORT_FILE = /(^|\/)((followers|following)(_\d+)?\.json|(follower|following)(-part\d+)?\.js|user_data[^\/]*\.json|connections\.csv|following_accounts\.csv|subscriptions\.csv|(your_)?friends\.json)$/i;
+const EXPORT_FILE = /(^|\/)((followers|following)(_\d+)?\.(json|html)|(follower|following)(-part\d+)?\.js|user_data[^\/]*\.json|connections\.csv|following_accounts\.csv|subscriptions\.csv|(your_)?friends\.json)$/i;
 function readInto(platform, rows, toEntry){
   const out = { entries: [], errors: [], total: rows.length, role: "", platform }, seen = new Map();
   rows.forEach((r, i) => {
     const e = toEntry(r), old = e && seen.get(e.id);
     if (!e || !e.username) out.errors.push({ line: i + 1, reason: "no name or account in this row" });
-    else if (old) old.sources = Array.from(new Set(old.sources.concat(e.sources)));      // on both lists
+    else if (old && e.sources.some((s) => !old.sources.includes(s))) old.sources = Array.from(new Set(old.sources.concat(e.sources)));      // on both lists
+    else if (old) out.errors.push({ line: i + 1, reason: platform === "facebook" ? "a second friend called “" + e.displayName + "”. Facebook's file only gives names, so Winnow can't tell them apart" : "duplicate (kept first)" });
     else { seen.set(e.id, e); out.entries.push(e); }
   });
   return out;
 }
 const unreadable = (platform, reason) => ({ entries: [], errors: [{ line: 0, reason }], total: 0, role: "", platform });
+/* Instagram's other format is a web page. Only the links on it are read. */
+function parseInstagramHTML(text, role){
+  const found = Array.from(String(text).matchAll(/<a\b[^<>]*?\bhref="(https?:\/\/(?:www\.)?instagram\.com\/[^"<>]+)"/gi), (m) => profileFromUrl(xmlText(m[1]).replace("/_u/", "/")))
+    .filter((p, i, all) => p && p.platform === "instagram" && !(i && all[i - 1] && all[i - 1].username === p.username));      // a name and a picture can both link to the same person
+  if (!found.length) return unreadable("instagram", "no Instagram follower or following list on this page. Where an app lets you choose, ask for JSON");
+  return Object.assign(readInto("instagram", found, (p) => makeEntry(p.username, { platform: "instagram", href: profileUrl("instagram", p.username), sources: role ? [role] : [] })), { role });
+}
 /* X: "window.YTD.following.part0 = [...]". It's data dressed as a script, so cut the script part off and never run it. */
 const xData = (t) => JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
 function parseXArchive(text){
@@ -678,6 +697,7 @@ function parseLinkedIn(rows, head){
 function parseExport(name, text){
   const file = String(name || "").replace(/\\/g, "/").split("/").pop().toLowerCase();
   if (file.endsWith(".js")) return parseXArchive(text);
+  if (/\.html?$/.test(file)) return parseInstagramHTML(text, roleFromFilename(name));
   if (file.endsWith(".csv")){
     const rows = csvRows(text).filter((r) => r.some((c) => c.trim())), has = (r, n) => r.some((c) => c.trim().toLowerCase() === n);
     const head = rows.slice(0, 12).findIndex((r) => has(r, "first name") && has(r, "url"));
@@ -800,11 +820,13 @@ const PRESETS = {
   quick:       { label: "Quick sweep — keep or let go", layout: "swipe",
     tiers: [ { key: "t1", name: "Keep" }, { key: "t2", name: "Follow back" }, { key: "t3", name: "Not sure" } ], binName: "Let go" },
   dunbar:      { label: "Circles — Dunbar-legible", mode: "personal",
-    tiers: [ { key: "t1", name: "Inner Circle" }, { key: "t2", name: "Close" }, { key: "t3", name: "Active" }, { key: "t4", name: "Acquaintances" } ], binName: "Set Aside" },
+    tiers: [ { key: "t1", name: "Inner Circle" }, { key: "t2", name: "Close" }, { key: "t3", name: "Active" }, { key: "t4", name: "Acquaintances" } ], binName: "Set Aside",
+    why: "Personal networks come in layers of about 5, 15, 50 and 150 people, each roughly three times the one inside it (Zhou et al., 2005). The exact numbers are disputed (Lindenfors, Wartel & Lind, 2021), so go by the people, not the count." },
   max:         { label: "Circles — Family / Friends", mode: "personal",
     tiers: [ { key: "t1", name: "Family" }, { key: "t2", name: "Greatest Friends" }, { key: "t3", name: "Genuine Buddies" }, { key: "t4", name: "Circumstantial" } ], binName: "Set Aside" },
   professional:{ label: "Professional networking", mode: "professional",
-    tiers: [ { key: "t1", name: "Strategic" }, { key: "t2", name: "Active" }, { key: "t3", name: "Bridging-Dormant" }, { key: "t4", name: "Aspirational" } ], binName: "Not Relevant" }
+    tiers: [ { key: "t1", name: "Strategic" }, { key: "t2", name: "Active" }, { key: "t3", name: "Bridging-Dormant" }, { key: "t4", name: "Aspirational" } ], binName: "Not Relevant",
+    why: "Bridging-Dormant isn't the leftovers. People you've lost touch with, and acquaintances outside your circle, know things and people you don't (Granovetter, 1973; Levin, Walter & Murnighan, 2011). Aspirational is for people you'd like to know and don't yet." }
 };
 PRESETS.maxfolio = { mode: "maxfolio", layout: "swipe", demo: true, binName: "Pass", tiers: [ { key: "t1", name: "Connect" }, { key: "t2", name: "Take their job" }, { key: "t3", name: "Post about it" } ] };
 const CADENCES = ["", "weekly", "monthly", "quarterly", "annual"];
@@ -909,11 +931,12 @@ class SessionEngine {
       const ri = this.queue.lastIndexOf(a.id);
       if (ri >= this.cursor) this.queue.splice(ri, 1);   // take the re-queued copy back out
       this.assignments[a.id] = a.from || "bin";
-    } else if (a.kind === "clearRank"){
-      if (a.prev) this.rankings[a.tierKey] = a.prev;
-      if (a.run) this.duels[a.tierKey] = a.run;
+    } else if (a.kind === "rank"){
+      for (const [all, was] of [[this.rankings, a.prev], [this.duels, a.run]]) if (was) all[a.tierKey] = was; else delete all[a.tierKey];
+    } else if (a.kind === "requeue"){
+      for (const id of a.ids.slice().reverse()){ this.queue.splice(this.queue.lastIndexOf(id), 1); this.assignments[id] = a.tierKey; }      // from the end, where they were put
     }
-    return true;
+    return a;
   }
   _maybeAdvancePhase(){
     if (this.phase === "binary" && this.cursor >= this.queue.length){
@@ -925,10 +948,10 @@ class SessionEngine {
     }
   }
   done(){ return this.phase === "full" && this.cursor >= this.queue.length; }
-  /* take someone out of their pile and put them back in line for a new decision */
+  /* take someone out of their pile for a new decision: theirs is the next card */
   putBack(id){
     const from = this.assignments[id]; if (!from) return false;
-    delete this.assignments[id]; this.queue.push(id);
+    delete this.assignments[id]; this.queue.splice(this.cursor, 0, id);
     this.undoStack.push({ kind: "restore", id, from });
     return true;
   }
@@ -936,7 +959,7 @@ class SessionEngine {
   requeue(tierKey){
     const ids = this.tierMembers(tierKey);
     for (const id of ids){ delete this.assignments[id]; this.queue.push(id); }
-    this.undoStack = []; return ids.length;
+    if (ids.length) this.undoStack.push({ kind: "requeue", tierKey, ids }); return ids.length;
   }
   tierMembers(tierKey){
     const ids = Object.keys(this.assignments).filter(id => this.assignments[id] === tierKey);
@@ -962,13 +985,14 @@ class SessionEngine {
     return i >= 0 ? i + 1 : null;
   }
   setRanking(tierKey, orderedIds, method){
+    this.undoStack.push({ kind: "rank", tierKey, prev: this.rankings[tierKey] || null, run: this.duels[tierKey] || null });
     this.rankings[tierKey] = { orderedIds: orderedIds.slice(), method, completedAt: Date.now() };
     delete this.duels[tierKey];
   }
   clearRanking(tierKey){
     const prev = this.rankings[tierKey] || null, run = this.duels[tierKey] || null;
     delete this.rankings[tierKey]; delete this.duels[tierKey];
-    this.undoStack.push({ kind: "clearRank", tierKey, prev, run });
+    this.undoStack.push({ kind: "rank", tierKey, prev, run });
     return prev;
   }
   /* duels that can be carried on (FR-23): a run cut short, or an order from duels that not everyone is in.
@@ -1079,30 +1103,30 @@ function recordUndone(s, id, kind){
 /* on = what is counted, at = how many times before the trick is named. It only ever names something you just did. */
 const PATTERNS = [
   { id: "variable-reward", name: "Variable-ratio reinforcement", on: "refreshes", at: 8, felt: "You asked for someone else eight times, in case the next one was better.",
-    how: "Rewards that come at random keep people going longer than rewards that come on time. Slot machines run on the same schedule. Pull-to-refresh isn't an accident of design. It's a lever.",
-    but: "The popular version (“apps hijack your dopamine”) says more than the evidence does. That random rewards sustain behaviour is solid. The brain-chemistry story usually told with it is not.",
-    src: "Ferster & Skinner (1957) on schedules; Skinner (1953) on gambling" },
+    how: "Rewards that come after an unpredictable number of tries keep people going longer than rewards that come after a set number. Slot machines run on that schedule, and pulling down to refresh works the same way.",
+    but: "The popular version (“apps hijack your dopamine”) says more than the evidence does. That unpredictable rewards sustain behaviour is solid. The brain-chemistry story usually told with it is not.",
+    src: "Ferster & Skinner (1957) on schedules; Schüll (2012), “Addiction by Design”, on slot machines" },
   { id: "infinite-scroll", name: "Removal of stopping cues", on: "people", at: 40, felt: "You've gone through forty people without a natural break.",
     how: "A list with pages ends. An endless one doesn't. Take away the stopping point and you take away the moment where you'd decide whether to go on. The question never gets asked, so it never gets answered.",
-    but: "This is a design critique, not a clinical finding. What you would have decided is unknowable.",
+    but: "This is a design critique, not a clinical finding. There's no good evidence that endless scrolling does measurable harm on its own, and what you would have decided is unknowable.",
     src: "Monge Roffarello, Lukoff & De Russis (2023), who list infinite scroll among eleven attention-capture patterns" },
   { id: "engagement-bait", name: "Engagement bait", on: "bait", at: 3, felt: "You responded to three posts built to make responding feel compulsory.",
     how: "“Agree?” “Most people will scroll past this.” “Comment 1 if you see it too.” Each is a cheap prompt that turns a reader into a number, and the ranking pays the number in reach.",
-    but: "The professional-networking kind is the one parodied hardest here, because it wraps the trick in the language of sincerity.",
+    but: "This names a way of writing, not a harm. The sources are about the unpaid work behind posts like these, and about who gets to say what counts as gaming a ranking.",
     src: "Duffy (2017) on aspirational labour; Petre, Duffy & Hund (2019), “Gaming the System”" },
   { id: "social-comparison", name: "Upward social comparison", on: "people", at: 10, felt: "You've looked at ten other people's profiles.",
     how: "People judge themselves against others, and a feed is a comparison engine with the denominator hidden. You see everyone's highlights next to your own full record, including the parts nobody posts.",
-    but: "Comparison theory is well established. Whether social media makes it meaningfully worse is contested: the effects in the wellbeing research are small and disputed.",
+    but: "Comparison theory is well established. Whether social media makes it meaningfully worse is contested: the effects in the research on teenagers' wellbeing are small and disputed.",
     src: "Festinger (1954); Orben & Przybylski (2019)" },
   { id: "context-collapse", name: "Context collapse", on: "posts", at: 5, felt: "You've posted five times to an audience you can't see.",
     how: "Offline you talk differently to your manager, your friends and your family, because you can see which room you're in. One feed flattens every audience into one, so you write for an imagined reader who matches none of them.",
     but: "This describes something; it doesn't diagnose anyone. It explains a lot of friction online without anybody having done something wrong.",
     src: "Marwick & boyd (2011); Goffman (1959)" },
-  { id: "streak-pressure", name: "Manufactured continuity", on: "visits", at: 3, felt: "This is your third visit, and there's a streak you never asked for.",
+  { id: "streak-pressure", name: "Manufactured continuity", on: "visits", at: 3, felt: "You've switched Maxfolio on three times, and there's a streak you never asked for.",
     how: "A streak turns something optional into something you can lose. Losing hurts more than winning feels good, so a counter you didn't want becomes a reason to come back that has nothing to do with wanting to.",
-    but: "The counter is there so you could feel it work, and then be told. That's the whole exercise.",
+    but: "Kahneman and Tversky studied gambles, not counters, and “Hooked” is a playbook for designers, not a study. The counter is here so you could feel it work, and then be told.",
     src: "Kahneman & Tversky (1979) on loss aversion; Eyal (2014), “Hooked”" },
-  { id: "parasocial", name: "Parasocial attachment", on: "creator", at: 6, felt: "You've seen the same toaster six days in a row.",
+  { id: "parasocial", name: "Parasocial attachment", on: "creator", at: 6, felt: "You've seen the same toaster six times, and it says it's been six days.",
     how: "Seeing someone again and again, one way, starts to feel like a relationship. The feeling is real. The relationship isn't mutual. Creators do nothing wrong by existing; the lopsidedness is built in.",
     but: "These bonds aren't unhealthy in themselves, and they're decades older than the internet. They become a problem mainly when they replace mutual relationships instead of adding to them.",
     src: "Horton & Wohl (1956); T. L. Taylor (2018), “Watch Me Play”" },
@@ -1130,9 +1154,9 @@ const MX = {
   first: "Wobbly|Quantum|Damp|Recursive|Glitchy|Crispy|Turbo|Brittle|Cosmic|Legacy|Static|Void|Hyper|Crunchy|Elastic|Spectral".split("|"),
   last: "Bagel|Toaster|Pigeon|Spatula|Cactus|Noodle|Wizard|Kettle|Pickle|Gasket|Muffin|Lantern|Hamster|Xylophone|Anvil|Puddle".split("|"),
   title: "Senior Void Architect|Lead Chaos Engineer|Temporal Support Specialist|Quantum Vibe Curator|Head of Non-Existent Relations|Legacy Floppy Consultant|Metaphysical DevOps|Sub-atomic Janitor|Infinite Loop Specialist|Chief Emptiness Officer|Cloud-Tickling Executive|Professional Procrastination Lead".split("|"),
-  at: "NullCorp|VoidLink|Recursive Dynamics|The Abyss Group|Phantom Technologies|Buffer Overflow LLC|404 Industries|Spaghetti Code Co.|Unsaved Progress LLC|No Signal Solutions".split("|"),
+  at: "NullCorp|VoidLink|Recursive Dynamics|The Abyss Group|Haunted Spreadsheet Ltd|Buffer Overflow LLC|404 Industries|Spaghetti Code Co.|Unsaved Progress LLC|No Signal Solutions".split("|"),
   pay: "3.5 bags of vintage pogs|one used paperclip|a jar of artisanal static|complimentary air|a share in a decommissioned satellite|a pat on the back, once per decade|infinite validation, non-transferable|a voucher for one high-five".split("|"),
-  says: "The stock market is astrology for people who wear ties.|Meetings could have been emails. Emails could have been silence.|The cloud is someone else's computer having an existential crisis.|Code is strongly worded suggestions to electricity.|Windows are walls that gave up.|Stairs are floors being dramatic.|Batteries are bottled lightning with anger issues.|Loading bars are progress lies.|My previous partner was a router. It was complicated.|I am actually three smaller beings in a trench coat.|Will never respond to messages.|I only communicate via blinking lights.|Driven by caffeine and existential dread.|15 years of experience with software released next week.|I can type two words per minute, with mistakes.|Breaking: local entity closes all browser tabs voluntarily.".split("|"),
+  says: "The stock market is astrology for people who wear ties.|Meetings could have been emails. Emails could have been silence.|The cloud is someone else's computer having an existential crisis.|Code is strongly worded suggestions to electricity.|Windows are walls that gave up.|Stairs are floors being dramatic.|Batteries are bottled lightning with anger issues.|Loading bars are progress lies.|My previous partner was a router. It was complicated.|I am actually three smaller beings in a trench coat.|Will never respond to messages.|I only communicate via blinking lights.|Driven by caffeine and existential dread.|15 years of experience with software released next week.|I can type two words per minute, with mistakes.|Breaking: local entity closes all browser tabs voluntarily.|Productivity is a myth invented by people who hate naps.|The to-do list is immortal. It cannot be killed.|Customer service hotlines are purgatory with hold music.|Terms of service are fantasy novels nobody reads.|Corporate jargon is adult mad-libs.|Captchas are proof that robots have already won.|Clocks are circles with anxiety.|Tables are elevated floors with commitment issues.|Everything is temporary except for browser tabs.|Optimism is pessimism with better marketing.|The system wasn't built for us. It was built by interns at 2 am.|I enjoy long walks through the firewall.|I am 90% static and 10% hope.|I will die on this hill even though I don't remember what the hill is.|Fluent in binary and sarcasm.|Hot take: plants should vote. They've been here longer.".split("|"),
   bait: "Agree?|Most people will scroll past this.|Comment 1 if you see it too.|Thoughts?|I wasn't going to share this, but here we are.".split("|"),
   toaster: "Day 1. I have been plugged in.|Day 2. Someone chose bagel mode. I felt seen.|Day 3. My crumb tray is full. I'm fine.|Day 4. You came back. I knew you would.|Day 5. The kettle doesn't get me like you do.|Day 6. We're basically family now.".split("|")
 };
@@ -1149,7 +1173,7 @@ function dealPeople(rng, n, from){
 /* what one card counts towards. pile = where it went, or nothing if you asked for someone else */
 function countsFor(e, pile){ return ["people", e.star && "creator", !pile && "refreshes", pile === "t2" && "jobs", pile === "t3" && "posts", e.bait && pile && pile !== "bin" && "bait"].filter(Boolean); }
 
-/* ---------- when you post, from your own export. Only the times are read, never the words ---------- */
+/* ---------- when you post, from your own export. Only the times are used, never the words ---------- */
 const POST_FILE = /(^|\/)(tweets?(-part\d+)?\.js|posts_\d+\.json|your_posts[^\/]*\.json|user_data[^\/]*\.json|outbox\.json|(posts|comments|shares)\.csv)$/i;
 function toTime(v){
   const t = typeof v === "number" ? v * 1000 : Date.parse(String(v || "").replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)( UTC)?$/, "$1T$2Z"));
@@ -1450,8 +1474,8 @@ function modal(build, onClose){
 }
 function show(screenId){
   $$(".screen").forEach(s => s.classList.remove("active"));
-  $("#" + screenId).classList.add("active");
-  window.scrollTo(0, 0);
+  const s = $("#" + screenId), head = s.querySelector("h1"); s.classList.add("active");
+  window.scrollTo(0, 0); head.tabIndex = -1; head.focus({ preventScroll: true });      // a screen reader starts at the top of the new screen, not where the old one was
 }
 
 /* ---------- what's kept on this device (FR-13) ---------- */
@@ -1494,7 +1518,7 @@ function persistThrottled(){
   setTimeout(async () => { persistPending = false; await persistNow(); }, 1500);
 }
 window.addEventListener("beforeunload", (e) => {
-  if (dirty && !saveConsent){ e.preventDefault(); e.returnValue = ""; }
+  if ((dirty && !saveConsent) || orderUnsaved()){ e.preventDefault(); e.returnValue = ""; }
 });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") persistNow(); });
 
@@ -1521,6 +1545,7 @@ function renderTierPreview(){
   const box = $("#tierpreview"); box.innerHTML = "";
   for (const d of DIRS) box.append(el("div", { class: "cell", style: "border-left-color:" + dirs[d].color }, ARROW[d] + " " + dirs[d].name));
   if (!swipe) box.append(el("div", { class: "cell", style: "border-left-color:var(--bin)" }, "Space " + p.binName));
+  $("#presetwhy").textContent = p.why || "";
   $("#twopass").disabled = swipe; if (swipe) $("#twopass").checked = false;     // the quick sweep already is the rough one
 }
 $("#modesel").addEventListener("change", () => { fillPresets(); checkResume(); });
@@ -1578,13 +1603,14 @@ async function handleFile(file){
       }
       const hits = ents.filter((e) => EXPORT_FILE.test(e.name));
       for (const en of hits){ const res = parseExport(en.name, read(await zipExtract(file, en))); addParsed(res, res.role ? [res.role] : [], name + " → " + en.name.split("/").pop()); }
-      if (!hits.length) logImport("✗ " + name + " — no follower, following, friends or connections file inside. If the layout changed, drop that one file, or paste the list.", "err");
+      if (!hits.length) logImport("✗ " + name + " — no follower, following, friends or connections file inside. " + (ents.some((e) => /\.(html?|txt)$/i.test(e.name)) ? "If you picked HTML or TXT when you asked for it, ask again and pick JSON." : "If the layout changed, drop that one file, or paste the list."), "err");
       return;
     }
     const text = await file.text(), looksJson = /^\s*[{[]/.test(text);
     if (looksJson && /"app"\s*:\s*"winnow"/.test(text)){ adoptSession(importWinnowJSON(text), "Re-imported your Winnow export — rankings intact."); return; }
-    if (looksJson || /\.(json|js|csv)$/.test(lower)){
+    if (looksJson || /\.(json|js|csv|html?)$/.test(lower)){
       const res = parseExport(name, text);
+      if (/^\uFEFF?username,display_name,profile_url,tier,rank,/.test(text)) logImport("That's a CSV from Winnow. The people are back, but a CSV can't bring back piles and order. The JSON can.", "small");
       if (lower.endsWith(".csv") && !res.platform && !res.entries.some((e) => e.platform)) addPlain(res, name);
       else addParsed(res, res.role ? [res.role] : [], name);
       return;
@@ -1664,16 +1690,17 @@ function gotResult(d){
 $$("[data-connect]").forEach((b) => b.addEventListener("click", () => connector(b.dataset.connect)));
 
 /* ---------- start ---------- */
+function fresh(){ picks = {}; shown = {}; $("#whichpile").value = ""; }      // what was ticked, opened or picked for the last list
 onClick("#startbtn", () => {
   const p = currentPreset(), accounts = {};
   for (const x of imported) if (x.account) accounts[x.platform] = x.account;
   S = new SessionEngine().init(whoToSort(), { mode: $("#modesel").value, tiers: p.tiers, binName: p.binName, layout: p.layout, twoPass: $("#twopass").checked, accounts, demo: imported.every((x) => x.demo) });
-  picks = {}; dirty = true; saveConsent = false; consentAskedThisSession = false; hideToast();
+  fresh(); dirty = true; saveConsent = false; consentAskedThisSession = false; hideToast();
   startTriage();
 });
 function adoptSession(sess, msg){
   setMaxfolio(false);
-  S = sess; picks = {};
+  S = sess; fresh();
   dirty = true; consentAskedThisSession = false;
   toast(msg || "Session loaded.");
   if (S.done()) renderResults(); else startTriage();
@@ -1742,13 +1769,13 @@ function renderCard(){
   const badge = (t) => el("span", { class: "badge" }, t), also = nameOf(cur) === cur.displayName ? "" : cur.displayName;
   const when = (d) => d.toLocaleDateString(undefined, { month: "short", year: "numeric" }), url = linkFor(platformOf(S, cur), cur);
   cardEl = el("div", { class: "tiercard", role: "group", "aria-label": "Current person: " + nameOf(cur) },
-    el("div", { class: "uname" }, ...soft(nameOf(cur))),
-    also ? el("div", { class: "dname" }, also) : null,
-    cur.note ? el("p", { class: "note" }, cur.note) : null,
+    el("div", { class: "uname", dir: "auto" }, ...soft(nameOf(cur))),
+    also ? el("div", { class: "dname", dir: "auto" }, also) : null,
+    cur.note ? el("p", { class: "note", dir: "auto" }, cur.note) : null,
     el("div", { class: "meta" },
       cur.platform && manyPlatforms ? badge(PLATFORMS[cur.platform].label) : null,
       overlapOf(cur) ? badge(overlapOf(cur)) : null,
-      cur.pay ? badge("pays " + cur.pay) : null,
+      cur.pay ? badge("pays " + cur.pay) : null, ...tricksOn(cur).map(badge),
       cur.ts ? badge("since " + when(new Date(cur.ts * 1000))) : null,
       cur.last ? badge("last posted " + when(new Date(cur.last + "T12:00"))) : null,
       url ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: "small", title: "Opens in a new tab" }, (siteOf(url) ? "profile" : (toUrl(url) || { host: "link" }).host) + " ↗") : null));      // a site Winnow doesn't know goes by its address
@@ -1756,10 +1783,23 @@ function renderCard(){
   attachGestures(cardEl);
 }
 let manyPlatforms = false;               // then each card says where the person is
-function startTriage(){
+/* Maxfolio: once a trick has caught you, every later card that plays it carries its name */
+const tricksOn = (e) => parked ? PATTERNS.filter((p) => practice.meter.seen.includes(p.id) && ((p.on === "bait" && e.bait) || (p.on === "creator" && e.star))).map((p) => p.name.toLowerCase()) : [];
+/* the card in one sentence, for a screen reader */
+function about(e){ const n = nameOf(e); return [n, e.displayName !== n && e.displayName, e.note, overlapOf(e), e.pay && "pays " + e.pay, ...tricksOn(e)].filter(Boolean).join(", "); }
+function sayCard(before){
+  const e = S.current(), n = S.totalInPass();
+  announce([before, e && (parked ? "" : (n - S.remaining() + 1) + " of " + n + ": ") + about(e)].filter(Boolean).join(" "));
+}
+const pileName = (key) => key === "bin" ? S.binName : (S.tierByKey(key) || { name: "" }).name;
+function undoneText(a){
+  const pile = "“" + pileName(a.tierKey || a.from) + "”";
+  return a.kind === "rank" ? "The order of " + pile + " is back as it was." : a.kind === "requeue" ? pile + " is back as it was." : nameOf(S.byId.get(a.id)) + (a.kind === "restore" ? " is back in " + pile + "." : " is waiting to be sorted again.");
+}
+function startTriage(before){
   manyPlatforms = new Set(S.entries.map((e) => e.platform)).size > 1; $("#triagehead").textContent = parked ? "Maxfolio" : S.layout === "swipe" ? "Keep or let go?" : "Triage";
   $("#skipbtn").textContent = parked ? "Someone else ⟳" : "Skip ⤳"; $("#sofarbtn").textContent = parked ? "Normalcy Meter" : "Results so far";
-  show("screen-triage"); renderCard();
+  show("screen-triage"); renderCard(); sayCard(typeof before === "string" ? before : "");      // as a click handler it gets the click
 }
 let busy = false;                        // a card is flying off: ignore input until the next one is on screen
 function commitDirection(d){
@@ -1779,7 +1819,7 @@ function decide(to){
   if (parked && S.remaining() < 5) S.add(dealPeople(practice.rng, 20, S.entries.length));      // it never runs out. That's the trick.
   touched(); renderCard();
   const next = S.current(), n = S.totalInPass();
-  announce(nameOf(cur) + " → " + to.name + (parked ? "" : " · " + (n - S.remaining()) + " of " + n) + (next ? ". Next: " + [nameOf(next), overlapOf(next)].filter(Boolean).join(", ") : ""));
+  announce(nameOf(cur) + " → " + to.name + (parked ? "" : " · " + (n - S.remaining()) + " of " + n) + (next ? ". Next: " + about(next) : ""));
   if (parked) practised(cur, to); else maybeAskConsent();
 }
 function flyOff(d, after){
@@ -1794,13 +1834,13 @@ function flyOff(d, after){
 }
 function doUndo(){
   if (busy) return;
-  if (S.undo()){ announce("Undone."); touched(); renderCard(); }
-  else toast("Nothing to undo.");
+  const a = S.undo(), onCard = a && (a.kind === "assign" || a.kind === "skip"); if (!a){ toast("Nothing to undo."); return; }
+  touched(); renderCard(); sayCard("Undone."); if (!onCard) toast(undoneText(a));      // that far back it's about a pile, which you can't see from here
 }
 function doSkip(){
   if (busy) return;
   const cur = S.current();
-  if (S.skip()){ touched(); announce(parked ? "Next: " + nameOf(S.current()) : "Skipped to end."); renderCard(); if (parked) practised(cur, null); }
+  if (S.skip()){ touched(); renderCard(); sayCard(parked ? "Next:" : "Skipped to end."); if (parked) practised(cur, null); }
   else toast("Last card — nothing to skip behind.");
 }
 /* after a mouse click let go of the button, so Space goes back to sorting cards */
@@ -1889,7 +1929,9 @@ function attachGestures(card){
   card.addEventListener("pointercancel", () => { dragging = false; settle(false); });
 }
 
-/* consent (FR-13): accurate, once, after 50 decisions */
+/* consent (FR-13): accurate, once, after 50 decisions. The results screen says the same next to its Save button. */
+const SAVE_WHERE = "your session (the people, your choices, and any rankings) is stored in this browser on this device, and nowhere else. Anyone who can use this browser profile could read it. One tap wipes it.";
+const SAVE_SAFARI = "Safari clears a site's saved data after seven days without a visit, unless you add Winnow to your Home Screen. Download the JSON if you want a copy that lasts.";
 async function maybeAskConsent(){
   if (saveConsent || consentAskedThisSession || S.decisions < 50 || S.done()) return;
   consentAskedThisSession = true;
@@ -1902,9 +1944,9 @@ async function maybeAskConsent(){
   };
   const close = modal((m, closeFn) => {
     m.append(el("h2", null, "Save progress on this device?"),
-      el("p", null, "If you say yes, your session (the people, your choices, and any rankings) is stored in this browser on this device, and nowhere else. Anyone who can use this browser profile could read it. One tap wipes it."),
+      el("p", null, "If you say yes, " + SAVE_WHERE),
       old ? el("p", { class: "err" }, "It replaces the session you saved on " + old + ".") : "",
-      el("p", { class: "muted small" }, "Safari clears a site's saved data after seven days without a visit, unless you add Winnow to your Home Screen. Download the JSON if you want a copy that lasts."),
+      el("p", { class: "muted small" }, SAVE_SAFARI),
       el("div", { class: "row" },
         el("button", { class: "primary", onclick: async () => { closeFn(); if (await startSaving()) toast("Saving on this device from now on."); } }, "Yes, save here"),
         el("button", { onclick: closeFn }, "No, keep it in memory only")));
@@ -1919,16 +1961,42 @@ onClick("#morebtn", () => startTriage());
 function renderSaveState(){
   $("#savestate").textContent = saveConsent
     ? "Saving locally on this device (mode: " + real().mode + "). Wipe removes it completely."
-    : "Nothing is stored — this session lives in memory only until you choose to save.";
+    : "Nothing is stored — this session lives in memory only until you choose to save. If you do, " + SAVE_WHERE + " " + SAVE_SAFARI;
 }
 function markOf(id){ const a = S.applied[id]; return !a ? "" : a.gone ? "not found" : [a.unfollow && "unfollowed", a.remove && "removed", a.follow && "followed"].filter(Boolean).join(", "); }
-function personLine(id, left, right){
-  const e = S.byId.get(id), m = markOf(id), also = nameOf(e) === e.displayName ? "" : e.displayName;
-  return el("div", { class: "entryline" }, el("span", null, left, nameOf(e), also ? el("span", { class: "muted" }, "  — " + also) : null),
-    el("span", { class: "muted small" }, m ? el("span", { class: "badge" }, m) : null, " ", right));
+/* label = what the button beside them says. Every pile has one, so nobody is stuck where you first put them */
+function personLine(id, left, right, label){
+  const e = S.byId.get(id), m = markOf(id), name = nameOf(e), also = name === e.displayName ? "" : e.displayName;
+  return el("div", { class: "entryline" }, el("span", null, left, el("bdi", null, name), also ? el("span", { class: "muted" }, "  — ", el("bdi", null, also)) : null),
+    el("span", { class: "muted small" }, m ? el("span", { class: "badge" }, m) : null, " ", right, " ",
+      el("button", { class: "quiet", title: "Sort again", "aria-label": (label || "Sort again") + ": " + name, onclick: () => sortAgain(id) }, (label ? label + " " : "") + "↩")));
 }
+function sortAgain(id){
+  S.putBack(id); touched(); startTriage();
+  toast(nameOf(S.byId.get(id)) + " back in the queue.", () => { S.undo(); touched(); renderResults(); });
+}
+const STEP = 200; let shown = {};         // pile → how many of its people are on screen
+/* ranked = how many of them have a place in the order, or null if nobody has */
+function pileList(key, ids, ranked, label){
+  const box = el("div", { style: "margin-top:8px" });
+  const fill = (from) => {
+    const to = Math.min(ids.length, shown[key] || STEP), left = ids.length - to;
+    for (let i = from; i < to; i++) box.append(personLine(ids[i], ranked == null ? null : el("span", { class: "ranknum" }, i < ranked ? "#" + (i + 1) + " " : ""), overlapOf(S.byId.get(ids[i])), label));
+    if (left) box.append(el("button", { class: "quiet small", onclick: (e) => { e.target.remove(); shown[key] = to + STEP; fill(to); box.children[to].querySelector("button").focus({ preventScroll: true }); } },
+      "Show " + Math.min(STEP, left).toLocaleString() + " more (" + left.toLocaleString() + " left)"));
+  };
+  fill(0); return box;
+}
+/* for the Undo button in a message about an order. Whatever you do next takes that message away, so it's always the last step */
+const undoOrder = () => { S.undo(); touched(); drawResults(); };
 function renderResults(){ if (parked){ showMaxfolio(); return; } show("screen-results"); drawResults(); }
 function drawResults(){
+  const at = document.activeElement, blocks = () => $$("#applybox, #tierlists .tierblock, #binpanel"), was = Array.from(blocks()).findIndex((b) => b.contains(at));
+  buildResults();
+  if (was < 0 || at.isConnected) return;
+  const again = blocks()[was].querySelector("button, select, input"); if (again) again.focus({ preventScroll: true });      // what had the focus was rebuilt, so go back to the same block
+}
+function buildResults(){
   const swipe = S.layout === "swipe";
   renderSaveState(); renderApply();
   const st = S.stats();
@@ -1940,7 +2008,10 @@ function drawResults(){
       : (sorted - asideCount) + " kept in your circles · " + asideCount + " set aside — nothing lost") +
     " · " + st.decisions + (st.decisions === 1 ? " decision" : " decisions") +
     (mins > 0.1 ? " · " + mins.toFixed(1) + " min · " + (st.perMin).toFixed(1) + "/min" : "");
-  $("#leftnote").textContent = left ? "The CSV lists the people you've sorted. The JSON also keeps the " + left.toLocaleString() + " still to go, so you can carry on from it another day." : "";
+  $("#leftnote").textContent = (left ? "The CSV lists the people you've sorted. The JSON also keeps the " + left.toLocaleString() + " still to go, so you can carry on from it another day."
+    : "The CSV is for spreadsheets. Only the JSON brings everything back here, piles and order included.") + " Either one says who matters to you, so treat it like any personal file.";
+  const which = $("#whichpile"), all = S.tiers.concat({ key: "bin", name: S.binName }), sig = all.map((t) => t.name).join("\n"), had = which.value;
+  if (which.dataset.sig !== sig){ which.dataset.sig = sig; which.replaceChildren(el("option", { value: "" }, "everyone"), ...all.map((t) => el("option", { value: t.key }, t.name))); which.value = had; if (which.selectedIndex < 0) which.value = ""; }
   /* ranking guardrail intro (FR-26) — the honest framing of Section 7.6 */
   const anyRankable = !swipe && S.tiers.some(t => S.tierMembers(t.key).length >= 2);
   const ri = $("#rankintro"); ri.innerHTML = "";
@@ -1964,11 +2035,11 @@ function drawResults(){
       el("div", { class: "row" },
         el("button", { "aria-label": "Copy CSV: " + t.name, onclick: () => copyTierCSV(t) }, "Copy CSV"),
         more ? el("button", { onclick: () => openDuel(more.ids, t.key, more) }, "Carry on duels (" + more.placed + " of " + more.ids.length + ")") : null,
-        swipe && ids.length ? el("button", { onclick: () => { S.requeue(t.key); touched(); startTriage(); } }, "Go again ↺") : null,
+        swipe && ids.length ? el("button", { "aria-label": "Go again: " + t.name, onclick: () => { S.requeue(t.key); touched(); startTriage(); toast("Going through “" + t.name + "” again.", () => { S.undo(); touched(); renderResults(); }); } }, "Go again ↺") : null,
         !swipe && ids.length >= 2 ? el("button", { onclick: () => openRankRouter(t.key) }, rk ? "Re-rank" : "Rank ⇅") : null,
         rk ? el("button", { class: "quiet", onclick: () => {
               S.clearRanking(t.key); touched();
-              toast("Ranking cleared for " + t.name + ".", () => { S.undo(); touched(); drawResults(); });
+              toast("Ranking cleared for " + t.name + ".", undoOrder);
               drawResults();
             } }, "Clear ranking") : null));
     const panel = el("div", { class: "panel tierblock", style: "border-left-color:" + TIER_COLORS[i] }, head);
@@ -1977,14 +2048,7 @@ function drawResults(){
       for (const c of CADENCES) sel.append(el("option", { value: c, selected: (S.cadence[t.key] || "") === c ? "" : null }, c || "no cadence"));
       panel.append(el("div", { class: "row small muted", style: "margin-top:6px" }, "Contact cadence: ", sel));
     }
-    const list = el("div", { style: "margin-top:8px" });
-    const LIMIT = 400;
-    ids.slice(0, LIMIT).forEach(id => {
-      const r = S.rankOf(t.key, id);
-      list.append(personLine(id, swipe ? null : el("span", { class: "ranknum" }, r ? "#" + r + " " : ""), overlapOf(S.byId.get(id))));
-    });
-    if (ids.length > LIMIT) list.append(el("p", { class: "muted small" }, "…and " + (ids.length - LIMIT) + " more (all present in exports)"));
-    panel.append(list);
+    panel.append(pileList(t.key, ids, ranked || null));
     box.append(panel);
   });
   /* bin (FR-6 restore) */
@@ -1994,16 +2058,7 @@ function drawResults(){
     el("h2", { class: "plain" }, S.binName + (swipe ? "" : " — carried aside, kept whole, never ranked")),
     el("div", { class: "row" }, el("span", { class: "tag" }, binIds.length + " entries"),
       binIds.length ? el("button", { "aria-label": "Copy CSV: " + S.binName, onclick: () => copyTierCSV({ key: "bin", name: S.binName }) }, "Copy CSV") : null)));
-  const bl = el("div", { style: "margin-top:8px" });
-  binIds.slice(0, 200).forEach(id => {
-    bl.append(personLine(id, null, el("button", { class: "quiet small", onclick: () => {
-      S.putBack(id); touched();
-      toast(nameOf(S.byId.get(id)) + " back in the queue.", () => { S.undo(); touched(); renderResults(); });
-      if (!S.done()) startTriage(); else renderResults();
-    } }, "restore ↩")));
-  });
-  if (binIds.length > 200) bl.append(el("p", { class: "muted small" }, "…and " + (binIds.length - 200) + " more"));
-  bin.append(bl);
+  bin.append(pileList("bin", binIds, null, "restore"));
 }
 /* ---------- making it real: what to change, then the connector or the guide does it ---------- */
 let picks = {};                           // platform → which kinds are ticked, and who was unticked
@@ -2030,7 +2085,7 @@ function applyGroup(p, g){
   const fill = () => {
     if (!more.open) return; list.innerHTML = "";
     for (const k of KINDS) if (o[k]) for (const i of g[k]) list.append(el("label", { class: "tick" },
-      el("input", { type: "checkbox", checked: o.off.has(i.key) ? null : "", onchange: (e) => { if (e.target.checked) o.off.delete(i.key); else o.off.add(i.key); update(); } }), el("span", null, nameOf(S.byId.get(i.id)) + " · " + verbOf(p, k).toLowerCase())));
+      el("input", { type: "checkbox", checked: o.off.has(i.key) ? null : "", onchange: (e) => { if (e.target.checked) o.off.delete(i.key); else o.off.add(i.key); update(); } }), el("span", null, el("bdi", null, nameOf(S.byId.get(i.id))), " · " + verbOf(p, k).toLowerCase())));
   };
   const why = { unfollow: "you let go", remove: "you let go who follow you. Winnow can't put a removed follower back.", follow: S.layout === "swipe" ? "" : "you kept, who follow you" };
   const line = (k) => el("span", null, el("b", null, verbOf(p, k)), " · " + people(g[k].length) + " " + (g[k].length === 1 ? why[k].replace("who follow ", "who follows ") : why[k]));
@@ -2071,7 +2126,7 @@ function guideBack(){
 }
 function drawGuide(){
   const g = guide, it = g.items[g.i], n = g.items.length, P = PLATFORMS[g.p], card = $("#guidecard"), row = el("div", { class: "row", style: "margin-top:14px" });
-  const add = (t, fn, c) => { const b = el("button", { class: c || "", onclick: fn }, t); row.append(b); return b; };
+  const add = (t, fn, c) => row.append(el("button", { class: c || "", onclick: fn }, ...[].concat(t)));
   $("#guidebar").style.width = (100 * g.i / n) + "%"; card.innerHTML = "";
   if (!it || g.rest){
     $("#guidehead").textContent = it ? g.did + " done" : P.label + ": that's everyone";
@@ -2080,22 +2135,15 @@ function drawGuide(){
   } else {
     const e = S.byId.get(it.id), name = nameOf(e), last = g.i === n - 1;
     $("#guidehead").textContent = P.label + " · " + (g.i + 1) + " of " + n;
-    card.append(el("div", null, el("span", { class: "badge" }, verbOf(g.p, it.kind)), el("h2", { style: "margin:.4em 0 0;overflow-wrap:anywhere" }, ...soft(name)), e.displayName && e.displayName !== name ? el("p", { class: "muted", style: "margin:0" }, e.displayName) : null,
+    card.append(el("div", null, el("span", { class: "badge" }, verbOf(g.p, it.kind)), el("h2", { dir: "auto", style: "margin:.4em 0 0;overflow-wrap:anywhere" }, ...soft(name)), e.displayName && e.displayName !== name ? el("p", { class: "muted", dir: "auto", style: "margin:0" }, e.displayName) : null,
       el("p", null, stepsFor(g.p, it.kind)), g.seen ? el("p", { class: "muted small" }, el("span", { id: "copied" }), "Didn't open? ", el("a", { href: it.kind === "remove" && P.own || it.href, target: "_blank", rel: "noopener noreferrer" }, "Open it from here"), ".") : null), row);
-    if (g.seen) add(last ? "Done" : "Done, next one ↗", () => guideMark(it.kind), "primary"); else add("Open " + name + " ↗", visit, "primary");
+    if (g.seen) add(last ? "Done" : "Done, next one ↗", () => guideMark(it.kind), "primary"); else add(["Open ", el("bdi", null, name), " ↗"], visit, "primary");
     add("Skip", () => guideMark("")); add("Account is gone", () => guideMark("gone"));
     if (g.i) add("← Previous", guideBack, "quiet"); add("Stop for now", renderResults, "quiet");
   }
   row.querySelector(".primary").focus({ preventScroll: true });       // so Enter carries on when you come back from their profile
 }
-function copyTierCSV(t){
-  const rows = [["username", "display_name", "profile_url", "rank"].join(",")];
-  for (const id of S.tierMembers(t.key)){
-    const e = S.byId.get(id);
-    rows.push([e.username, e.displayName, e.href, S.rankOf(t.key, id) || ""].map(csvEscape).join(","));
-  }
-  copy(rows.join("\r\n"), t.name + " copied as CSV.");
-}
+function copyTierCSV(t){ copy(exportCSV(S, t.key), t.name + " copied as CSV."); }
 /* a page on plain http has no clipboard at all, and a browser can always refuse */
 async function copy(text, done){ try { await navigator.clipboard.writeText(text); toast(done); } catch (e){ toast("Clipboard blocked — use Download instead."); } }
 function download(name, text, type){
@@ -2105,9 +2153,14 @@ function download(name, text, type){
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-onClick("#dlcsv", () => download("winnow-" + S.mode + ".csv", exportCSV(S), "text/csv"));
-onClick("#dljson", () => download("winnow-" + S.mode + ".json", exportJSON(S), "application/json"));
-onClick("#copyjson", () => copy(exportJSON(S), "JSON copied."));
+function saveFile(ext, text, type){
+  const only = $("#whichpile").value, part = pileName(only).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  download("winnow-" + S.mode + (part ? "-" + part : "") + ext, text(S, only), type);
+}
+onClick("#dlcsv", () => saveFile(".csv", exportCSV, "text/csv"));
+onClick("#dljson", () => saveFile(".json", exportJSON, "application/json"));
+onClick("#copyjson", () => copy(exportJSON(S, $("#whichpile").value), "JSON copied."));
+onClick("#resundo", () => { const a = S.undo(); if (a){ touched(); drawResults(); toast(undoneText(a)); } else toast("Nothing to undo."); });
 onClick("#savebtn", async () => {
   const old = await savedBefore(); if (old && !confirm("This replaces the session you saved on " + old + ". Save anyway?")) return;
   if (await startSaving()) toast("Saved on this device."); });
@@ -2126,48 +2179,61 @@ onClick("#newbtn", async () => {
 });
 
 /* ---------- rank routing (FR-21, Section 7.3) ---------- */
-let rankCtx = null;   // {tierKey, ids}
+/* how duels would start here: where they stopped, or from an order that only some of the circle are in, or from nothing */
+function duelStart(tierKey){
+  const more = S.duelsLeft(tierKey); if (more) return [more.ids, more];
+  const ids = S.tierMembers(tierKey), r = S.rankedIds(tierKey).length;
+  return [ids, r > 1 && r < ids.length ? { placed: r, lo: 0, hi: r } : null];
+}
+function startDuels(tierKey){ const [ids, from] = duelStart(tierKey); openDuel(ids, tierKey, from); }
+function duelOffer(tierKey){
+  const [ids, from] = duelStart(tierKey), d = new DuelRun(ids, from);
+  return (from ? "Carry on with quick duels" : "Quick duels") + " (~" + d.estimateRemaining() + (d.estimateRemaining() === 1 ? " choice" : " choices") + ", at most " + d.worstRemaining() + ")";
+}
 function openRankRouter(tierKey){
-  const ids = S.tierMembers(tierKey).slice();
-  const t = S.tierByKey(tierKey);
-  const n = ids.length;
-  rankCtx = { tierKey, ids, name: t.name };
-  const m = rankMethodsFor(n);
+  const ids = S.tierMembers(tierKey), t = S.tierByKey(tierKey), n = ids.length, m = rankMethodsFor(n);
   if (m.primary === "drag"){ openReorder(ids, tierKey); return; }
   if (m.primary === "topk"){ openTopK(ids, tierKey); return; }
   /* 16–50: honest chooser */
-  const worst = worstCaseTotal(n);
-  const expect = Math.round(expectedTotal(n, 1));
   modal((mm, close) => {
     mm.append(el("h2", null, "Rank “" + t.name + "” (" + n + " people)"),
-      el("p", null, "Two honest options for a tier this size:"),
+      el("p", null, "Three honest options for a circle this size:"),
       el("div", { class: "row" },
         el("button", { class: "primary", onclick: () => { close(); openReorder(ids, tierKey); } }, "Drag the whole list"),
-        el("button", { onclick: () => { close(); openDuel(ids, tierKey); } }, "Quick duels (~" + expect + " choices, at most " + worst + ")")),
-      el("p", { class: "muted small" }, "You can stop a duel run at any point and keep a valid partial order. Or press Escape and rank nothing — that's fine too."));
+        el("button", { onclick: () => { close(); startDuels(tierKey); } }, duelOffer(tierKey)),
+        el("button", { class: "quiet", onclick: () => { close(); openTopK(ids, tierKey); } }, "Only pick a top few")),
+      el("p", { class: "muted small" }, "You can stop a duel run at any point and keep a valid partial order, or switch to dragging. Or press Escape and rank nothing — that's fine too."));
   });
 }
 
 /* ---------- accessible reorder (FR-22, NFR-8, ADR-002: hand-rolled) ---------- */
-/* One controller powers both the reorder screen and the top-K "picked" list. */
+/* One controller powers both the reorder screen and the top-K "picked" list. opts.saved = the order as it's stored now. */
 function makeReorderList(listEl, ids, opts){
   opts = opts || {};
   let order = ids.slice();
   let grabbed = null;                 // id currently grabbed via keyboard
   function label(id){ const e = S.byId.get(id), n = nameOf(e); return n + (e.displayName && e.displayName !== n ? " (" + e.displayName + ")" : ""); }
+  function shownName(id){ const e = S.byId.get(id), n = nameOf(e); return [el("bdi", null, n)].concat(e.displayName && e.displayName !== n ? [" (", el("bdi", null, e.displayName), ")"] : []); }
+  const stepBtn = (id, i, d) => el("button", { class: "step", disabled: i + d < 0 || i + d >= order.length ? "" : null, "aria-label": "Move " + label(id) + (d < 0 ? " up" : " down"), onclick: () => step(id, d) }, d < 0 ? "↑" : "↓");
+  function step(id, d){
+    grabbed = preGrabOrder = null; moveBy(id, d);
+    const [up, down] = listEl.querySelectorAll('li[data-id="' + CSS.escape(id) + '"] .step'); ((d < 0 && !up.disabled) || down.disabled ? up : down).focus();      // stay on the button, so it can be pressed again
+  }
   function render(){
     listEl.innerHTML = "";
     order.forEach((id, idx) => {
+      const go = (e) => { const n = parseInt(e.target.value, 10); e.target.value = ""; moveTo(id, n); };
       const liEl = el("li", { "data-id": id, class: grabbed === id ? "grabbed" : "" },
         el("span", { class: "pos" }, (idx + 1) + "."),
         el("button", { class: "handle", "aria-pressed": grabbed === id ? "true" : "false",
                        "aria-label": "Reorder " + label(id) + ", position " + (idx + 1) + " of " + order.length +
                                      ". Space to grab, arrows to move, Space to drop, Escape to cancel." }, "⇅"),
-        el("span", { class: "grow" }, label(id)),
+        el("span", { class: "grow" }, ...shownName(id)),
         el("span", { class: "row small" },
-          el("input", { type: "number", min: 1, max: order.length, style: "width:58px",
+          stepBtn(id, idx, -1), stepBtn(id, idx, 1),
+          el("input", { type: "text", inputmode: "numeric", style: "width:52px",
                         "aria-label": "Move " + label(id) + " to position", placeholder: idx + 1,
-                        onkeydown: (e) => { if (e.key === "Enter"){ moveTo(id, parseInt(e.target.value, 10)); e.target.value = ""; } } }),
+                        onchange: go, onkeydown: (e) => { if (e.key === "Enter") go(e); } }),
           opts.removable ? el("button", { class: "quiet", "aria-label": "Remove " + label(id),
                         onclick: () => {
                           const at = order.indexOf(id); order = order.filter(x => x !== id); if (grabbed === id) grabbed = null;
@@ -2252,31 +2318,41 @@ function makeReorderList(listEl, ids, opts){
     });
   }
   render();
-  return { get: () => order.slice(), set: (ids2) => { order = ids2.slice(); grabbed = preGrabOrder = null; render(); }, render };
+  return { get: () => order.slice(), changed: () => order.join("\n") !== opts.saved.join("\n"), set: (ids2) => { order = ids2.slice(); grabbed = preGrabOrder = null; render(); }, render };
 }
 
 /* ---------- reorder screen (small/mid tiers) ---------- */
-let reorderCtrl = null;
+let reorderCtrl = null, topkCtrl = null;
+/* true while an order is on screen that differs from the saved one, so closing the tab asks first */
+function orderUnsaved(){
+  const at = parked ? parked.at : $(".screen.active").id, c = at === "screen-reorder" ? reorderCtrl : at === "screen-topk" ? topkCtrl : null;
+  return !!c && c.changed();
+}
 function openReorder(ids, tierKey){
   show("screen-reorder");
-  const t = S.tierByKey(tierKey);
+  const t = S.tierByKey(tierKey), saved = S.tierMembers(tierKey), offer = duelOffer(tierKey);      // tierMembers already puts the ranked ones first, in order
   $("#reohead").textContent = "Order “" + t.name + "”";
   $("#reosub").textContent = ids.length + " people · #1 = closest. Optional, private, reversible.";
-  reorderCtrl = makeReorderList($("#reolist"), ids, {});      // tierMembers already puts the ranked ones first, in order
+  const ctrl = reorderCtrl = makeReorderList($("#reolist"), ids, { saved });
   $("#reodone").onclick = () => {
-    S.setRanking(tierKey, reorderCtrl.get(), "drag");
+    S.setRanking(tierKey, ctrl.get(), "drag");
     touched();
-    toast("“" + t.name + "” ordered.");
+    toast("“" + t.name + "” ordered.", undoOrder);
     renderResults();
   };
   $("#reocancel").onclick = () => renderResults();
+  const instead = (go) => () => { const was = ctrl.changed() && ctrl.get(); go(); if (was) toast("The order you dragged wasn't saved.", () => openReorder(was, tierKey)); };
+  $("#reoduel").textContent = "Or " + offer[0].toLowerCase() + offer.slice(1);
+  $("#reoduel").onclick = instead(() => startDuels(tierKey));
+  $("#reotop").style.display = ids.length > 3 ? "" : "none"; $("#reotop").onclick = instead(() => openTopK(saved, tierKey));
 }
 
 /* ---------- duel screen (FR-23) ---------- */
 let duel = null, duelTier = null, duelOld = null;      // duelOld = an unfinished run that a new one replaces. Cancel brings it back
-/* from = what S.duelsLeft gave back, to carry on. Without it a new run starts, in random order. */
-function openDuel(ids, tierKey, from){
-  duelTier = tierKey; duelOld = from ? null : S.duels[tierKey] || null;
+/* from = how far ids is in order already, to carry on from there. Without it a new run starts, in random order.
+   old = the unfinished run this one takes the place of, if from isn't that run */
+function openDuel(ids, tierKey, from, old){
+  duelTier = tierKey; duelOld = from ? old || null : S.duels[tierKey] || null;
   const shuffled = ids.slice();
   const rng = mulberry32(Date.now() >>> 0);
   if (!from) for (let i = shuffled.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
@@ -2284,7 +2360,7 @@ function openDuel(ids, tierKey, from){
   show("screen-duel");
   renderDuel();
 }
-function duelLabel(id){ const e = S.byId.get(id), n = nameOf(e); return n + (e.displayName && e.displayName !== n ? "\n" + e.displayName : ""); }
+function duelLabel(id){ const e = S.byId.get(id), n = nameOf(e); return [el("bdi", null, n)].concat(e.displayName && e.displayName !== n ? el("bdi", { class: "muted" }, e.displayName) : []); }
 function renderDuel(){
   const t = S.tierByKey(duelTier);
   if (duel.complete()){ commitDuel(true); return; }
@@ -2295,7 +2371,8 @@ function renderDuel(){
   const leftId = flip ? pair.existing : pair.candidate;
   const rightId = flip ? pair.candidate : pair.existing;
   const a = $("#duel-a"), b = $("#duel-b");
-  a.textContent = duelLabel(leftId); b.textContent = duelLabel(rightId);
+  a.replaceChildren(...duelLabel(leftId)); b.replaceChildren(...duelLabel(rightId));
+  announce("Left: " + about(S.byId.get(leftId)) + ". Right: " + about(S.byId.get(rightId)) + ". " + duel.placed + " of " + duel.n + " placed.");
   a.onclick = () => answerDuel(leftId === pair.candidate);
   b.onclick = () => answerDuel(rightId === pair.candidate);
   $("#duelprog").textContent = duel.placed + " of " + duel.n + " placed · " + duel.comparisons + (duel.comparisons === 1 ? " choice" : " choices") + " made · ~" + duel.estimateRemaining() + " to go (at most " + duel.worstRemaining() + ")";
@@ -2314,21 +2391,31 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "z" || e.key === "Z"){ e.preventDefault(); $("#duelundo").click(); }
 });
 onClick("#duelundo", () => { if (duel && duel.undo()) keepDuel(); else toast("No choice to undo."); });
+/* swipe towards the one who's closer, as on the cards. The browser may send a click after it: that one doesn't count */
+let duelFrom = null, swiped = false;
+$(".duelpair").addEventListener("pointerdown", (e) => { duelFrom = e.isPrimary && !e.button ? [e.clientX, e.clientY] : null; });
+$(".duelpair").addEventListener("pointercancel", () => { duelFrom = null; });
+$(".duelpair").addEventListener("pointerup", (e) => {
+  if (!duelFrom) return;
+  const dx = e.clientX - duelFrom[0], dy = e.clientY - duelFrom[1]; duelFrom = null;
+  if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+  swiped = true; setTimeout(() => { swiped = false; if (duel) $(dx < 0 ? "#duel-a" : "#duel-b").click(); });
+});
+$(".duelpair").addEventListener("click", (e) => { if (swiped) e.stopPropagation(); }, true);
+onClick("#dueldrag", () => { const key = duelTier, ids = duel.state().ids; duel = null; openReorder(ids, key); toast("The people you've placed are at the top."); });
 onClick("#duelstop", () => commitDuel(false));
 onClick("#duelcancel", () => {
   const key = duelTier, now = duel.state(); duel = null; putDuel(key, duelOld); renderResults();
   if (now.placed > 1) toast("Duels discarded.", () => { putDuel(key, now); drawResults(); });
 });
 function commitDuel(complete){
-  const t = S.tierByKey(duelTier), key = duelTier, before = S.rankings[key], n = duel.comparisons;
-  const committed = duel.committed();
-  if (committed.length >= 2){                   // one person isn't an order
-    S.setRanking(key, committed, complete ? "duel" : "duel-partial"); touched();
-    toast(complete ? "“" + t.name + "” fully ordered" + (n ? " in " + n + (n === 1 ? " choice" : " choices") : "") + "."
-                   : "Kept a valid partial order of " + committed.length + " — everyone else stays unranked. You can carry on later.",
-      before ? () => { S.setRanking(key, before.orderedIds, before.method); touched(); drawResults(); } : undefined);
-  } else { putDuel(key, duelOld); toast("Nobody was placed yet, so there's nothing to keep."); }
+  const t = S.tierByKey(duelTier), n = duel.comparisons, order = duel.committed();
   duel = null;
+  if (order.length >= 2){                      // one person isn't an order
+    S.setRanking(duelTier, order, complete ? "duel" : "duel-partial"); touched();
+    toast(complete ? "“" + t.name + "” fully ordered" + (n ? " in " + n + (n === 1 ? " choice" : " choices") : "") + "."
+                   : "Kept a valid partial order of " + order.length + " — everyone else stays unranked. You can carry on later.", undoOrder);
+  } else { putDuel(duelTier, duelOld); toast("Nobody was placed yet, so there's nothing to keep."); }
   renderResults();
 }
 
@@ -2340,7 +2427,7 @@ function openTopK(ids, tierKey){
   $("#topkhead").textContent = "Top picks in “" + t.name + "” (" + n + " people)";
   const was = S.rankedIds(tierKey), kval = $("#kval"), limit = () => clamp(Math.floor(kval.value) || RANK_THRESHOLDS.topKDefault, 1, n);
   kval.max = n; kval.value = Math.max(RANK_THRESHOLDS.topKDefault, was.length); kval.value = limit();
-  const ctrl = makeReorderList($("#picked"), was, { removable: true, onRemove: renderPool });
+  const ctrl = topkCtrl = makeReorderList($("#picked"), was, { saved: was, removable: true, onRemove: renderPool });
   kval.onchange = () => {
     kval.value = limit(); const over = ctrl.get().length - limit();
     if (over > 0) toast("Only the first " + limit() + " will be saved. That leaves out the last " + over + ".");
@@ -2357,7 +2444,7 @@ function openTopK(ids, tierKey){
       if (q && !lbl.includes(q)) continue;
       if (++shown > 120){ pool.append(el("li", { class: "muted small" }, "…filter to see more")); break; }
       pool.append(el("li", null,
-        el("span", { class: "grow" }, nameOf(e) + (e.displayName && e.displayName !== nameOf(e) ? " — " + e.displayName : "")),
+        el("span", { class: "grow" }, el("bdi", null, nameOf(e)), ...(e.displayName && e.displayName !== nameOf(e) ? [" — ", el("bdi", null, e.displayName)] : [])),
         el("button", { "aria-label": "Pick " + nameOf(e), onclick: () => {
           if (ctrl.get().length >= limit()){ toast("That's your top " + limit() + ". Take someone out, or raise the number."); return; }
           ctrl.set(ctrl.get().concat([id])); announce(nameOf(e) + " picked, number " + ctrl.get().length + ".");
@@ -2367,29 +2454,32 @@ function openTopK(ids, tierKey){
     if (!shown && !q) pool.append(el("li", { class: "muted small" }, "everyone's picked"));
     const left = pool.querySelectorAll("button"); if (at >= 0 && left.length) left[Math.min(at, left.length - 1)].focus();      // the list was redrawn under the keyboard
   }
-  $("#poolfilter").oninput = renderPool;
+  $("#poolfilter").value = ""; $("#poolfilter").oninput = renderPool;
   renderPool();
   $("#topkdone").onclick = () => {
     const picked = ctrl.get().slice(0, limit());
-    if (!picked.length){ toast("Nothing picked — tier stays unranked, which is fine."); renderResults(); return; }
+    if (!picked.length){
+      if (was.length){ S.clearRanking(tierKey); touched(); toast("Ranking cleared for " + t.name + ".", undoOrder); } else toast("Nothing picked — tier stays unranked, which is fine.");
+      renderResults(); return;
+    }
     S.setRanking(tierKey, picked, "topk");
     touched();
-    toast("Top " + picked.length + " saved. The other " + (n - picked.length) + " stay comfortably unranked.");
+    toast("Top " + picked.length + " saved." + (picked.length < n ? " The other " + (n - picked.length) + " stay comfortably unranked." : ""), undoOrder);
     renderResults();
   };
   $("#topkcancel").onclick = () => renderResults();
-  /* full-order path behind the honest cost notice (FR-21) */
-  const worst = worstCaseTotal(n);
+  /* full-order path behind the honest cost notice (FR-21). The people you've picked count as placed. */
   const stale = document.getElementById("topkfull"); if (stale) stale.remove();   // one button, for this circle only
   const noticeBtn = el("button", { id: "topkfull", class: "quiet", onclick: () => {
+    const first = ctrl.get(), on = first.length > 1 ? { placed: first.length, lo: 0, hi: first.length } : null, all = first.concat(ids.filter((id) => !first.includes(id))), d = new DuelRun(all, on);
     modal((m, close) => {
       m.append(el("h2", null, "Fully order all " + n + "?"),
-        el("p", null, "Honest cost: up to " + worst + " one-on-one choices (about " + Math.round(expectedTotal(n, 1)) + " typically). You can stop at any point and keep what's placed."),
+        el("p", null, "Honest cost: about " + d.estimateRemaining() + " one-on-one choices, at most " + d.worstRemaining() + (on ? ", with your " + first.length + " picks already placed" : "") + ". You can stop at any point and keep what's placed."),
         el("div", { class: "row" },
-          el("button", { class: "primary", onclick: () => { close(); openDuel(ids, tierKey); } }, "Start duels anyway"),
+          el("button", { class: "primary", onclick: () => { close(); openDuel(all, tierKey, on, S.duels[tierKey]); } }, "Start duels anyway"),
           el("button", { onclick: close }, "Never mind")));
     });
-  } }, "…or fully order all " + n + " (~" + worst + " choices)");
+  } }, "…or fully order all " + n + " with quick duels");
   $("#topkdone").parentElement.append(noticeBtn);
 }
 
@@ -2399,22 +2489,23 @@ function setMaxfolio(on){
   if (openModal) openModal(); hideToast(); if (cardEl) cardEl.remove();      // no Undo button or half-made drag may reach the other session
   document.body.classList.toggle("mx", on); $("#mxswitch").setAttribute("aria-checked", on);
   if (!on){
-    const at = parked.at; S = parked.S; parked = null; announce("Maxfolio is off. Back to your own list.");
-    if (at === "screen-triage") startTriage(); else if (at === "screen-results") renderResults(); else show(at);
+    const at = parked.at, back = "Maxfolio is off. Back to your own list."; S = parked.S; parked = null; announce(back);
+    if (at === "screen-triage") startTriage(back); else if (at === "screen-results") renderResults(); else show(at);
     return;
   }
   if (!practice){ const rng = mulberry32(Date.now()); practice = { rng, meter: new Meter(), job: "", S: new SessionEngine().init(dealPeople(rng, 20, 0), PRESETS.maxfolio) }; }
   parked = { S, at: $(".screen.active").id }; S = practice.S; announce("Maxfolio is on. Nobody here is real.");
   const trick = practice.meter.count(["visits"]); showMaxfolio(); if (trick) caught(trick);
 }
-onClick("#mxswitch", (e) => { setMaxfolio(!parked); if (e.detail) e.currentTarget.blur(); });
+onClick("#mxswitch", (e) => { const b = e.currentTarget; setMaxfolio(!parked); if (e.detail) b.blur(); else if (!openModal) b.focus(); });
 onClick("#mxdeal", startTriage);
 function showMaxfolio(){
   const m = practice.meter, box = $("#mxmeter"), of = m.n.visits; box.innerHTML = "";
   $("#mxstreak").textContent = of > 1 ? "🔥 " + of + "-visit streak. Don't break it!" : "";
   box.append(el("h2", null, "Normalcy Meter"), el("div", { class: "progress", "aria-hidden": "true" }, el("div", { style: "width:" + 100 * m.seen.length / PATTERNS.length + "%" })), el("p", null, m.verdict()),
-    ...PATTERNS.map((p) => el("details", null, el("summary", null, (m.seen.includes(p.id) ? "✓ " : "○ ") + p.name), ...explain(p))),
-    el("p", { class: "muted small" }, "This counts tricks in a parody app. It isn't a diagnosis, and it says nothing about how you use the real ones. A game like this has helped people spot misinformation, but the effect wore off within two months unless they were tested regularly (Maertens et al., 2021). Nobody has tested this one."));
+    ...PATTERNS.map((p) => m.seen.includes(p.id) ? el("details", null, el("summary", null, "✓ " + p.name), ...explain(p)) : el("p", { class: "muted", style: "margin:.2em 0" }, "○ " + p.name)),
+    m.seen.length < PATTERNS.length ? el("p", { class: "muted small" }, "The rest is explained when it catches you, not before. Reading about a trick does less than walking into it.") : "",
+    el("p", { class: "muted small" }, "This counts tricks in a parody app. It isn't a diagnosis or a measure of your wellbeing, and it says nothing about how you use the real ones. A game like this has helped people spot misinformation, but the effect wore off within two months unless they were tested regularly (Maertens et al., 2021). Nobody has tested this one."));
   show("screen-maxfolio");
 }
 function explain(p){ return [el("p", null, p.how), el("p", null, el("b", null, "To be fair: "), p.but), el("p", { class: "muted small" }, p.src)]; }
@@ -2461,14 +2552,24 @@ function columns(title, rows, step, hot){
     el("details", { class: "small" }, el("summary", null, "Table"), el("table", null, ...rows.map((r) => el("tr", null, el("th", { scope: "row" }, r[0]), el("td", null, r[1].toLocaleString()))))));
 }
 
-/* ---------- onboarding + boot ---------- */
+/* ---------- help, onboarding + boot ---------- */
+const HELP = [
+  ["Swiping", "Right keeps someone, left lets them go, up follows them back, down is for not sure. The arrow keys and the pile buttons do the same. Z takes back the last thing you did and S puts someone at the end. On the results screen, ↩ next to a name sorts that person again."],
+  ["Circles", "Under step 2 you can sort into four circles instead. Space sets someone aside. The names are yours to change."],
+  ["Putting a circle in order", "Only if you want to. Drag the list, answer quick duels (“who's closer?”) or pick a top few. You can switch halfway, stop early, and undo it."],
+  ["Making the changes", "On Bluesky, Mastodon and GitHub a second window signs you in, shows you the full list and makes the changes. Everywhere else Winnow opens each profile, you press the button, and it keeps count."],
+  ["What's kept", "Nothing, until you press Save or download a file. Swiping never changes an account."],
+  ["Maxfolio", "The switch next to the name. The same cards with made-up people, in a parody network that tells you which trick just worked on you."]
+];
+onClick("#helpbtn", () => modal((m, close) => m.append(el("div", { class: "spread" }, el("h2", null, "How Winnow works"), el("button", { onclick: close }, "Close")),
+  ...HELP.flatMap(([t, x]) => [el("h3", null, t), el("p", { style: "margin-top:0" }, x)]))));
 function maybeOnboard(){
   if (uiFlagGet("onboarded")) return;
   modal((m, close) => {
     m.append(el("h2", null, "Welcome to Winnow"),
       el("p", null, "Winnowing is the old, patient art of tossing threshed grain so the wind carries the light stuff aside — nothing destroyed, only separated. Same idea here: bring the people you follow and the people who follow you, then swipe. Right keeps someone, left lets them go, up follows them back."),
       el("p", null, "Swiping only sorts. At the end you see every change, and nothing happens to your account until you say so. If you'd rather sort people into circles, pick that under step 2."),
-      el("p", { class: "muted small" }, "This page can't go online: a Content-Security-Policy in the file forbids it. Connecting an account happens in a second window that you open yourself."),
+      el("p", { class: "muted small" }, "This page can't go online: a Content-Security-Policy in the file forbids it. Connecting an account happens in a second window that you open yourself. The ? at the top explains the rest."),
       el("div", { class: "row" },
         el("button", { class: "primary", onclick: close }, "Got it"),
         el("button", { class: "quiet", onclick: () => { close(); $("#demobtn").click(); } }, "Show me with the demo")));

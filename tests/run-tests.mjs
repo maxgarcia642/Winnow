@@ -20,7 +20,7 @@ const CORE = m[1];
 const sandbox = {};
 const factory = new Function(CORE + `
   return { WINNOW_VERSION, mulberry32, clamp, arrayMove, csvEscape, makeEntry, mergeEntries, overlapOf,
-           parsePaste, csvRows, parseCSV, parseInstagramJSON, roleFromFilename,
+           parsePaste, csvRows, parseCSV, parseInstagramJSON, parseInstagramHTML, roleFromFilename,
            zipHasSupport, zipEntries, zipExtract, docxTextFromXml, makeFixture, PRESETS, CADENCES,
            SessionEngine, worstInsertCost, expectedInsertCost, worstCaseTotal, expectedTotal,
            DuelRun, duelConsistent, RANK_THRESHOLDS, rankMethodsFor, exportCSV, exportJSON, importWinnowJSON,
@@ -409,7 +409,7 @@ section("Fixes since rc.2");
   const linked = W.parseInstagramJSON(JSON.stringify([{ title: "", string_list_data: [{ href: "https://www.instagram.com/only.link" }] }]), "followers");
   ok(linked.entries[0].username === "only.link", "username read from the link when nothing else has it");
   const inZip = (n) => W.EXPORT_FILE.test(n);
-  ok(["following.json", "a/following_1.json", "followers_2.json"].every(inZip) && !["close_friends.json", "following_hashtags.json", "followers.html"].some(inZip), "numbered following files are found, look-alikes are not");
+  ok(["following.json", "a/following_1.json", "followers_2.json", "a/followers_1.html"].every(inZip) && !["close_friends.json", "following_hashtags.json", "close_friends.html", "followers.txt"].some(inZip), "numbered following files are found, look-alikes are not");
 
   ok(W.csvEscape('=HYPERLINK("http://x")') === `"'=HYPERLINK(""http://x"")"`, "a formula in a name can't run in a spreadsheet");
   ok(W.csvEscape("fern_glade") === "fern_glade" && W.csvEscape(12) === "12", "ordinary cells are unchanged");
@@ -519,20 +519,24 @@ section("A session that's only halfway");
   ok(t.phase === "binary" && t.twoPass && t.keepPool.join() === two.keepPool.join() && t.current().id === two.current().id, "also in the middle of a rough sweep");
   for (const p of ["bin", "bin", "bin", "bin"]) t.assign(p);
   ok(t.phase === "full" && t.remaining() === 2 && t.assign("t4") && t.assign("t1") && t.done(), "which then goes on to the circles as usual");
-  let lost = 0, order = 0;
+  let lost = 0, order = 0, unclean = 0;
   for (let seed = 1; seed <= 60; seed++){
     const rng = W.mulberry32(seed), x = new W.SessionEngine().init(W.makeFixture(seed, 25), { twoPass: seed % 2 === 0 }), any = (a) => a[Math.floor(rng() * a.length)];
     for (let i = 0; i < 40; i++){
       const sorted = Object.keys(x.assignments), act = rng();
-      if (act < 0.12) x.skip(); else if (act < 0.27) x.undo(); else if (act < 0.35 && sorted.length) x.putBack(any(sorted)); else x.assign(x.phase === "binary" ? any(["keep", "bin"]) : any(["t1", "t2", "t3", "t4", "bin"]));
+      if (act < 0.12) x.skip(); else if (act < 0.27) x.undo(); else if (act < 0.35 && sorted.length) x.putBack(any(sorted)); else if (act < 0.38) x.requeue(any(["t1", "t2"])); else if (act < 0.4 && x.tierMembers("t1").length > 1) x.setRanking("t1", x.tierMembers("t1").reverse(), "drag"); else x.assign(x.phase === "binary" ? any(["keep", "bin"]) : any(["t1", "t2", "t3", "t4", "bin"]));
       if (everyone(x) !== 25) lost++;
       const back = W.importWinnowJSON(W.exportJSON(x)), saved = W.SessionEngine.restore(JSON.parse(JSON.stringify(x.serialize())));
       if (everyone(back) !== 25 || everyone(saved) !== 25) lost++;
       for (const y of [back, saved]) if ((x.current() || {}).id !== (y.current() || {}).id || x.phase !== y.phase) order++;
     }
+    const all = seed % 2 === 1; while (x.undo());
+    if (all && (x.queue.join() !== x.entries.map((e) => e.id).join() || x.cursor || Object.keys(x.assignments).length || Object.keys(x.rankings).length)) unclean++;
   }
   ok(!lost && !order, "2,400 random sessions, saved and exported at every step: everyone is always somewhere, and the same card is next");
+  ok(!unclean, "and pressing Undo until it stops brings back the untouched list, in its first order");
   const one = W.exportJSON(s, "t1"), o = W.importWinnowJSON(one);
+  ok(/^\uFEFF?username,display_name,profile_url,tier,rank,/.test(W.exportCSV(s)), "Winnow's own CSV is recognised by its first line, which the import screen goes by");
   ok(o.entries.length === 1 && o.tierMembers("t1").length === 1 && o.tiers.length === 4 && W.csvRows(W.exportCSV(s, "bin")).length === 2 && W.csvRows(W.exportCSV(s)).length === 4, "one pile can be exported by itself");
 }
 
@@ -651,6 +655,36 @@ section("Service worker");
   ok(files.length > 4 && files.every((x) => fs.existsSync(path.join(__dirname, "..", x))), "every file it promises to keep is really there (one missing file stops the whole install)");
 }
 
+/* ---------------- found by going through the plan and the guide again ---------------- */
+section("Gaps between the plan and the app");
+{
+  const person = (u, text) => '<div class="x"><div><a target="_blank" href="https://www.instagram.com/' + u + '">' + (text || u) + "</a></div><div>Jan 01, 2024 10:00 am</div></div>";
+  const page = (...people) => "<html><head><style>a{color:red}</style></head><body><main>" + people.join("") + '<a href="https://www.instagram.com/p/abc">a post</a><a href="https://help.instagram.com/1">Help</a><a href="https://evil.example/instagram.com/x">x</a></main></body></html>';
+  const r = W.parseExport("connections/followers_and_following/followers_1.html", page(person("fern.glade"), person("_u/moss_field"), person("quill"), person("Fern.Glade")));
+  ok(r.entries.map((e) => e.id).join() === "fern.glade,moss_field,quill" && r.role === "followers" && r.entries.every((e) => W.overlapOf(e) === "follows you"), "Instagram as a web page: everyone on it, and which list they're from");
+  ok(r.errors.length === 1 && /duplicate/.test(r.errors[0].reason) && r.entries.length + r.errors.length === r.total, "someone listed twice is reported, and the count adds up");
+  ok(W.parseInstagramHTML(page(person("fern", '<img src="x">'), person("fern"))).entries.length === 1 && W.parseInstagramHTML(page(person("fern", '<img src="x">'), person("fern"))).errors.length === 0, "a picture and a name that lead to the same person are one person");
+  const none = W.parseExport("following.html", page());
+  ok(none.entries.length === 0 && /ask for JSON/.test(none.errors[0].reason), "a page without a list says so, and what to ask for instead");
+  const t0 = performance.now(); W.parseInstagramHTML("<a ".repeat(2e5)); W.parseInstagramHTML('<a href="https://instagram.com/'.repeat(5e4)); W.parseInstagramHTML("<a " + 'href="'.repeat(1e5));
+  ok(performance.now() - t0 < 3000, "a broken page doesn't freeze Winnow");
+
+  const fb = W.parseExport("your_friends.json", '{"friends_v2":[{"name":"Ann Lee","timestamp":1},{"name":"Ann Lee","timestamp":2},{"name":"Bo Ash","timestamp":3}]}');
+  ok(fb.entries.length === 2 && fb.errors.length === 1 && /second friend called “Ann Lee”/.test(fb.errors[0].reason) && fb.entries.length + fb.errors.length === fb.total, "two Facebook friends with one name: the second is reported, not dropped in silence");
+
+  const s = new W.SessionEngine().init(["a", "b", "c", "d", "e"].map((x) => W.makeEntry(x)), {}); for (const p of ["t1", "t1", "bin", "t1"]) s.assign(p);
+  s.putBack("c"); ok(s.current().id === "c" && s.remaining() === 2, "someone you put back is the very next card, not the last");
+  s.assign("t1"); ok(s.current().id === "e", "and after them it goes on where you were");
+  s.assign("bin"); s.setRanking("t1", ["d", "c", "b", "a"], "drag"); s.setRanking("t1", ["a", "b"], "topk");
+  const a = s.undo(); ok(a.kind === "rank" && a.tierKey === "t1" && s.rankedIds("t1").join() === "d,c,b,a" && s.rankings.t1.method === "drag", "saving an order can be undone, back to the order before it");
+  s.undo(); ok(!s.rankings.t1 && s.tierMembers("t1").length === 4, "and the first order back to none");
+  s.setRanking("t1", ["d", "a"], "topk"); ok(s.requeue("t1") === 4 && s.remaining() === 4 && !s.tierMembers("t1").length, "going through a circle again");
+  s.add([W.makeEntry("late")]); const q = s.undo();
+  ok(q.kind === "requeue" && s.tierMembers("t1").join() === "d,a,b,c" && s.queue.at(-1) === "late" && s.remaining() === 1, "can be undone too, order included, even if somebody joined the queue since");
+  ok(new W.SessionEngine().init([], {}).requeue("t1") === 0 && new W.SessionEngine().init([], {}).undo() === false, "going through an empty pile leaves nothing to undo");
+  ok(["dunbar", "professional"].every((k) => /\(\D+, \d{4}[;)]/.test(W.PRESETS[k].why)) && !W.PRESETS.quick.why, "the circles say where they come from");
+}
+
 /* ---------------- Maxfolio ---------------- */
 section("Maxfolio: made-up people");
 {
@@ -719,6 +753,7 @@ section("Content-Security-Policy");
     const r = inspect(page);
     ok(r.ok, page + " allows only its own script, by hash");
     ok(!/script-src[^;"]*'unsafe-inline'/.test(r.raw), page + " has no 'unsafe-inline' for scripts");
+    ok(!/\.(inner|outer)HTML\s*\+?=(?!=)(?!\s*"";)|insertAdjacentHTML|document\.write/.test(r.raw), page + " never turns text into markup");
   }
 }
 

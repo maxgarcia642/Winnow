@@ -9,16 +9,16 @@
 1. A switch in the title bar, on every screen. On, the same cards deal people who don't exist. Off, you're back exactly where you were.
 2. Same engine, separate session. Your own list is parked while the switch is on. Nothing in Maxfolio can change it, and it's the only one that is ever saved. If the connector window finishes a change in the meantime, your own list records it.
 3. Made-up people have no platform, no link and no account, so no swipe on them can reach one.
-4. Maxfolio is honest about itself. It uses eight tricks that real networks use. When one catches you it stops, names it, explains it, says what's fair to hold against the explanation, and gives the source. The Normalcy Meter counts tricks in a parody app. It isn't a diagnosis, and the screen says so.
-5. "When do you post?" is the one part that's about you. It reads the times out of an export, never the words, and keeps nothing.
-6. Whatever needs a server stays in the original: accounts, saved profiles, the job board, the market graph and the songs.
+4. Maxfolio is honest about itself. It uses eight tricks that real networks use. When one catches you it stops, names it, explains it, says what's fair to hold against the explanation, and gives the source. Until then the Normalcy Meter lists it by name only: Maxfolio's own research says a trick explained in advance teaches less than one you've just walked into. After that, every card that plays it is labelled. The visit counter is the only streak, and it's there to be caught by. The Meter counts tricks in a parody app. It isn't a diagnosis, and the screen says so.
+5. "When do you post?" is the one part that's about you. It uses the times in an export, never the words, and keeps nothing.
+6. Accounts, saved profiles and the job board need a server, so they stay in the original. The market graph, the songs and the video reviews stay there too, to keep Winnow small. The weekly reminders Maxfolio's guide plans for tricks you've met are left out because nothing is kept between visits.
 
 **Why not a page of its own:** the connector got one because it needs different permissions ([ADR-004](ADR-004-connector.md)). Maxfolio needs none, and practising on the same cards is the point.
 
 **Trade-offs accepted:**
 
-- **Size.** Maxfolio and the new look took `index.html` from 129 KB to 150 KB (from 40 KB to 49 KB gzipped). The plan's budget is 150 KB gzipped, and both pages together use 68 KB of it.
+- **Size.** Maxfolio and the new look took `index.html` from 129 KB to 150 KB (from 40 KB to 49 KB gzipped). The plan's budget is 150 KB gzipped, and both pages together now use 80 KB of it.
 - **Sources.** Each trick names the research behind it. The abstracts or records of Maertens et al. (2021), Rajkumar et al. (2022) and Monge Roffarello et al. (2023) were checked for this change. The other references come from Maxfolio's own notes and still need a second look.
 - **No evidence yet that it helps.** Nobody has tested whether practising here makes anyone better at spotting these tricks elsewhere. The screen says that too.
 
-**Reopen if:** Maxfolio needs to remember something between visits, or the file gets too long to read in one sitting ([ADR-001](ADR-001-stack.md) draws that line at about 5,000 lines; it's at 2,400). The answer then is a page of its own.
+**Reopen if:** Maxfolio needs to remember something between visits, or the file gets too long to read in one sitting ([ADR-001](ADR-001-stack.md) draws that line at about 5,000 lines; it's at 2,600). The answer then is a page of its own.

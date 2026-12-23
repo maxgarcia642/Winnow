@@ -1,9 +1,10 @@
 <!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-+jFnYHTTiY6dYljVSH9L7Vk6oCW9ZXWKunTHd1FsW6m1Axz/tYgZiRQZh6Df0lFs'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-2Om0MmAMXCSsQU/LhsdmwW04AmC0HDV7ulGMDZWOr69qmIF7TQ/HRV0Q+EwYgo0E'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Winnow connector</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -508,6 +509,7 @@ function el(tag, attrs, ...kids){
 }
 const h1 = (t) => el("h1", { tabindex: "-1" }, t), p = (t, c) => el("p", c ? { class: c } : null, t);
 const btn = (t, fn, c) => el("button", { onclick: fn, class: c, type: "button" }, t);
+const bdi = (t) => el("bdi", null, t);      // a name written right to left doesn't turn the words around it
 const plural = (n, one, many) => n.toLocaleString() + " " + (n === 1 ? one : many || one + "s");
 const paused = (ms) => "The server asked for a pause. Carrying on at " + new Date(Date.now() + ms).toLocaleTimeString() + ".";
 const VERB = { unfollow: ["Unfollow", "unfollowed"], remove: ["Remove follower", "removed as followers"], follow: ["Follow", "followed"] };
@@ -555,7 +557,7 @@ function askWho(err){
 }
 async function load(which){
   if (!which.length) return askWho("Tick at least one list.");
-  const ctl = { stopped: false, onCount: (n) => { $("#n").textContent = plural(n, "person", "people") + " so far"; }, onWait: (ms) => { $("#n").textContent = "The server asked for a pause. Carrying on at " + new Date(Date.now() + ms).toLocaleTimeString() + "."; } };
+  const ctl = { stopped: false, onCount: (n) => { $("#n").textContent = plural(n, "person", "people") + " so far"; }, onWait: (ms) => { $("#n").textContent = paused(ms); } };
   const got = { following: [], followers: [] }; busy = true;
   try {
     for (const w of which){
@@ -665,7 +667,7 @@ function showReview(){
   const sure = el("input", { type: "checkbox", id: "sure" }), go = btn("Do it: " + what, () => execute(items), "main"); go.id = "go"; go.disabled = c.remove > 0;
   sure.addEventListener("change", () => { go.disabled = !sure.checked; });
   view(h1("Ready to change @" + api.acct.handle), p("Nothing has changed yet. This is everything Winnow will do:"),
-    el("ul", { class: "list", tabindex: "0", "aria-label": "Planned changes" }, items.map((i) => el("li", null, el("span", null, "@" + i.username + (i.name ? " · " + i.name : "")), el("span", null, VERB[i.kind][0])))),
+    el("ul", { class: "list", tabindex: "0", "aria-label": "Planned changes" }, items.map((i) => el("li", null, el("span", null, bdi("@" + i.username), i.name ? " · " : null, i.name ? bdi(i.name) : null), el("span", null, VERB[i.kind][0])))),
     plan.account ? null : el("div", { class: "box" }, "This list came from a file, so Winnow can't tell whose it is. Check that it's yours."),
     c.remove ? el("label", { class: "tick" }, sure, "I know Winnow can't put a removed follower back. They'd have to follow me again.") : null,
     api.wide ? p("This token can do more than change follows. Revoke it when you're done.", "bad") : null,
@@ -679,7 +681,7 @@ async function execute(items, undoing){
   const r = new Runner(items, api, {
     onResult: (x) => {
       bar.style.width = (100 * r.i / r.items.length) + "%"; meter.setAttribute("aria-valuenow", r.i); n.textContent = r.i + " of " + r.items.length; if (!r.stopped) note.textContent = "";
-      log.prepend(el("li", null, el("span", null, "@" + x.item.username), el("span", null, LABEL[x.status](x))));
+      log.prepend(el("li", null, bdi("@" + x.item.username), el("span", null, LABEL[x.status](x))));
       say({ type: undoing ? "undone" : "result", session, key: x.item.key, kind: x.item.kind, status: x.status, why: x.why });
     },
     onWait: (ms) => { note.textContent = paused(ms); }
@@ -698,7 +700,7 @@ function finish(r, how, undoing, resume){
   const t = r.tally(), back = undoing ? [] : undoItems(r.results), lines = [t.done && plural(t.done, "change") + " made", t.already && t.already + " already done", t.gone && plural(t.gone, "account") + " not found", t.failed && t.failed + " failed", r.left && r.left + " not started"].filter(Boolean).join(" · ");
   say({ type: "finished", how, undoing: !!undoing, tally: t });
   view(h1(how === "finished" ? (undoing ? "Undone" : "Done") : how === "stopped" ? "Stopped" : "Paused: five failures in a row"), p(lines + "."),
-    t.failed || t.gone ? el("ul", { class: "list", tabindex: "0", "aria-label": "Problems" }, r.results.filter((x) => x.status === "failed" || x.status === "gone").map((x) => el("li", null, el("span", null, "@" + x.item.username), el("span", null, x.why)))) : null,
+    t.failed || t.gone ? el("ul", { class: "list", tabindex: "0", "aria-label": "Problems" }, r.results.filter((x) => x.status === "failed" || x.status === "gone").map((x) => el("li", null, bdi("@" + x.item.username), el("span", null, x.why)))) : null,
     el("div", { class: "row" }, r.left ? btn("Carry on (" + r.left + " left)", resume, "main") : null, back.length ? btn("Undo " + plural(back.length, "change"), () => execute(back, true)) : null),
     t.done && !undoing && r.results.some((x) => x.item.kind === "remove" && x.status === "done") ? p("Undo can't bring back removed followers.", "muted") : null,
     leaveRow());
