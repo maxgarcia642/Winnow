@@ -17,7 +17,7 @@ Open `index.html`. That's the install. Click **"try the demo"** for 120 fictiona
 | **Bluesky** | Connect | Winnow unfollows and follows back |
 | **Mastodon** | Connect, or the CSV from your settings | Winnow unfollows, removes followers and follows back |
 | **GitHub** | Connect | Winnow unfollows and follows back |
-| **Instagram** | Export ZIP or JSON | You press, Winnow guides: unfollow, and remove followers if your account is private |
+| **Instagram** | Export ZIP, JSON or HTML | You press, Winnow guides: unfollow, and remove followers if your account is private |
 | **X** | Archive ZIP | You press, Winnow guides: unfollow, remove followers |
 | **TikTok** | Export JSON | You press, Winnow guides: unfollow, remove followers |
 | **LinkedIn** | Connections CSV | You press, Winnow guides: remove connections |
@@ -46,9 +46,9 @@ Press Bluesky, Mastodon or GitHub on the start screen. A second window opens.
 
 The switch in the title bar turns Winnow into Maxfolio, a parody of a professional network from an older web. Same cards, same keys, nobody real. Connect, pass, take their job, or post about how humbled you were to meet them.
 
-It uses eight tricks that real networks use, such as streaks, bait and a list with no end. When one catches you, Maxfolio stops and tells you what it was, how it works, what's fair to say against that, and which research it comes from. The **Normalcy Meter** keeps count. It counts tricks in a parody app; it isn't a diagnosis of anything.
+It uses eight tricks that real networks use, such as streaks, bait and a list with no end. When one catches you, Maxfolio stops and tells you what it was, how it works, what's fair to say against that, and which research it comes from. After that, every card that plays the same trick says so. The **Normalcy Meter** keeps count. It counts tricks in a parody app; it isn't a diagnosis of anything.
 
-One part is about you. **When do you post?** reads your export from Instagram, X, Facebook, TikTok, LinkedIn, Reddit or Mastodon and shows the hours and years you post. It reads the times, never the words, and keeps nothing.
+One part is about you. **When do you post?** takes your export from Instagram, X, Facebook, TikTok, LinkedIn, Reddit or Mastodon and shows the hours and years you post. It uses the times, never the words, and keeps nothing.
 
 Flip the switch back and you're on the card you left. Your own list is never touched, and nothing in Maxfolio is saved.
 
@@ -75,17 +75,26 @@ Check it:
 
 There is no Winnow server, so there is nobody in the middle. Links to people's profiles open in a new tab when you click them.
 
-If you opt in to saving, your session is stored in this browser's local database **on your device only** (IndexedDB). One tap wipes it. Sign-ins are never saved. One thing to know if you host this on GitHub Pages: all your projects there share one address as far as the browser is concerned, so another of your own pages could read a saved session.
+If you opt in to saving, your session is stored in this browser's local database **on your device only** (IndexedDB). One tap wipes it. Sign-ins are never saved. The files you download hold your sorted list, ranks included, so look after them like any other private file. One thing to know if you host this on GitHub Pages: all your projects there share one address as far as the browser is concerned, so another of your own pages could read a saved session.
 
 ## What it does
 
 - **Import**: connect an account, or load an export: Instagram, X, TikTok, LinkedIn, Facebook, YouTube, Mastodon, any CSV, a DOCX, or plain pasted text. ZIPs work as they are. Malformed lines are *reported*, never silently dropped. A structure-seeking detector survives modest export-format drift and degrades with a clear message when it can't.
 - **Swipe**: one card at a time, by finger, mouse, arrow keys or the buttons underneath. The quick sweep has four piles: keep, let go, follow back, not sure. Or sort into four circles you name, with an optional rough sweep first. Undo, skip, live pace and projected finish. With both lists loaded you can go through only the people who don't follow you back.
 - **Apply**: tick what you want done, leave anyone out, and let the connector or the guide do it. Come back later and it remembers what's done.
-- **Rank (optional)**: after sorting into circles, order the people within any tier. Small tiers: drag (with a complete keyboard path). Mid tiers: drag, or quick "who's closer?" duels with the honest count shown up front and a stop-anytime exit that keeps a valid partial order. Big tiers: pick-and-order a top 10 — the rest stay comfortably unranked. The bin is never rankable. **Rankings are private, reversible, and entirely optional — a triage-only session is a complete session.**
+- **Rank (optional)**: after sorting into circles, order the people within any tier. Small tiers: drag, press ↑ ↓, or type a position (with a complete keyboard path). Mid tiers: drag, or quick "who's closer?" duels with the honest count shown up front and a stop-anytime exit that keeps a valid partial order. Big tiers: pick-and-order a top 10 — the rest stay comfortably unranked. You can switch between the three and keep the people you've placed, and undo any order from the results screen. The bin is never rankable. **Rankings are private, reversible, and entirely optional — a triage-only session is a complete session.**
 - **Modes**: personal tiers (Dunbar-legible defaults, or the Family / Greatest Friends / Genuine Buddies / Circumstantial preset) or professional networking (Strategic / Active / Bridging-Dormant / Aspirational + contact-cadence hints in the export).
-- **Export**: CSV and JSON with a per-entry `rank` field (empty = unranked). Re-importing a Winnow JSON restores everything, rankings included.
+- **Export**: CSV and JSON with a per-entry `rank` field (empty = unranked), for everyone or for one pile. Re-importing a Winnow JSON restores everything, rankings included. A CSV can't bring back piles and order. Contact managers have no field for a rank, so map it to a numeric custom field or a tag such as `rank-01`.
 - **PWA**: served over HTTPS with the companion `sw.js` + `manifest.webmanifest`, it installs and works fully offline (connecting needs the internet, of course).
+
+## Known limitations
+
+- Winnow makes the changes itself on Bluesky, Mastodon and GitHub only. Everywhere else you press the buttons.
+- An export is a snapshot. Someone who followed you after you asked for it isn't in it.
+- X leaves names out of its archive, so those cards show an account number and a link.
+- A saved session lives in one browser on one device, and clearing that browser's data clears it too. Download the JSON if it matters: it's the one format that brings everything back.
+- In the CSV, a name that looks like a formula gets a `'` in front so a spreadsheet won't run it. Some spreadsheets drop the `'` when you save the file again.
+- It's only in English.
 
 ## Keyboard reference
 
@@ -97,7 +106,7 @@ If you opt in to saving, your session is stored in this browser's local database
 | ↓ | not sure | tier 4 | post about it |
 | Space | let go | set aside (kept) | pass |
 
-**Z** undoes, **S** skips to the end (in Maxfolio it asks for someone else). In ranking lists: Tab to a ⇅ handle, Space to grab, ↑↓ to move, Space to drop, Esc to cancel, or type a number in the "move to" box. In duels: ← left card, → right card, Z undo.
+**Z** undoes, **S** skips to the end (in Maxfolio it asks for someone else). In ranking lists: Tab to a ⇅ handle, Space to grab, ↑↓ to move, Space to drop, Esc to cancel, or use a row's ↑ ↓ buttons or its "move to" box. In duels: ← left card, → right card, Z undo. The ? in the title bar explains the rest.
 
 ## Deploy your own
 
@@ -111,9 +120,14 @@ After editing the script in either page, run `node scripts/csp-hash.mjs --write`
 
 ```
 node tests/run-tests.mjs
+node tests/browser.mjs
 ```
 
-Zero-dependency. The suite extracts the logic **verbatim from `index.html` and `connect.html`** — the tests exercise exactly what ships. They cover the parsers (including malformed-input accounting), the session engine (undo/skip/bin/restore, two-pass, serialize/restore), the ranking mathematics against the documented worst-case table, duel bounds at n=12/30/50, the **anytime-stop consistency property at every possible stop point**, estimate accuracy (±10%), tier-size routing, export fidelity (rank column, tier-then-rank ordering, bin always null), and lossless JSON re-import. Maxfolio's people, its meter and the post times from seven platforms are covered too. The connector runs against make-believe Bluesky, Mastodon and GitHub servers that check signatures, expire sign-ins, ask for pauses and refuse the wrong person.
+Both need nothing but Node.js 22 or newer; the second also needs Chrome, Edge or Chromium. GitHub runs them on every pull request.
+
+**The first** extracts the logic **verbatim from `index.html` and `connect.html`**, so it exercises exactly what ships. It covers the parsers (including malformed-input accounting), the session engine (undo/skip/bin/restore, two-pass, serialize/restore), the ranking mathematics against the documented worst-case table, duel bounds at n=12/30/50, the **anytime-stop consistency property at every possible stop point**, estimate accuracy (±10%), tier-size routing, export fidelity (rank column, tier-then-rank ordering, bin always null), and lossless JSON re-import. Maxfolio's people, its meter and the post times from seven platforms are covered too. The connector runs against make-believe Bluesky, Mastodon and GitHub servers that check signatures, expire sign-ins, ask for pauses and refuse the wrong person.
+
+**The second** opens the pages in a real browser, sorts, ranks and exports 120 people, and counts every request on the way, the service worker's included. It fails if there is even one during the session. It also checks that the browser refuses outside requests and foreign scripts, that everything on every screen has a name a screen reader can say, and that Winnow opens with the server gone. On GitHub, axe-core's accessibility rules run on every screen as well, in light and in dark.
 
 Re-check that every repository in the reference list still exists (needs only git, no token):
 
@@ -121,18 +135,23 @@ Re-check that every repository in the reference list still exists (needs only gi
 node scripts/verify-repo-links.mjs
 ```
 
-## What still needs a human (release checklist)
+## What still needs a human
 
-Automated checks pass; these gate items require live humans/devices and remain open by design:
+Automated checks pass; these need live people, devices and accounts, and remain open by design. [The release checklist](docs/RELEASING.md) says how to do each one and where to write down the result.
+
 - Connect a real account on each of Bluesky, Mastodon and GitHub, and apply one small change. The tests use make-believe servers.
-- Load a real export from each platform. The export steps and layouts for Facebook, YouTube Takeout and Mastodon, and the post times behind "When do you post?", were written without real files to check against.
+- Load a real export from each platform. The tests only use made-up files. Least certain are Facebook, YouTube Takeout, Mastodon, Instagram's web-page version, and the post times behind "When do you post?".
 - First-ten-cards protocol with two first-time users (zero instruction)
 - Device matrix pass (iOS Safari gestures, Android, VoiceOver + NVDA + JAWS on the reorder flow)
 - The 30-minute benchmark on a real 1,000-entry export, at least one run on mobile
 
+## Contributing
+
+New export formats, translations and reports from devices nobody has tried are the most welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, which takes a minute, and what won't be merged. If an export won't load, [say so here](https://github.com/maxgarcia642/Winnow/issues/new?template=broken-export.yml), with every name changed.
+
 ## Design provenance
 
-This tool is the artifact of a 57-page research paper and a 56-page project management plan (both in `docs/`, next to `docs/REPO_REFERENCE.md`, a verified list of 200 GitHub repositories for the roadmap and for forks). `docs/Winnow-Build-Guide.docx` explains how to build the app step by step, with tested fixes for twelve findings in rc.2. Those documents predate the connector; where they say Winnow never signs in to a platform, ADR-004 is the current decision.
+This tool is the artifact of a 57-page research paper and a 56-page project management plan (both in `docs/`, next to `docs/REPO_REFERENCE.md`, a verified list of 200 GitHub repositories for the roadmap and for forks). `docs/Winnow-Build-Guide.docx` explains how to build the app step by step, with tested fixes for twelve findings in rc.2. Those documents predate the connector; where they say Winnow never signs in to a platform, ADR-004 is the current decision. [docs/README.md](docs/README.md) lists where the app went another way than its plan, and why.
 
 Architecture decisions are recorded in `docs/adr/`. Four worth knowing: the app has **no dependencies and no build step** so the privacy claim stays auditable by reading (ADR-001), the duel flow is binary insertion with a human comparator, bounded by the comparison mathematics in the plan's Section 7.2 (ADR-003), everything that goes online lives in its own page (ADR-004), and Maxfolio is a switch inside the app, not a second one (ADR-005).
 

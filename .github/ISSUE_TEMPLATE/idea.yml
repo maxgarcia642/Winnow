@@ -1,0 +1,23 @@
+name: An idea
+description: Something Winnow could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation, before the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Some things are settled
+      description: The reasons are in CONTRIBUTING.md, under "What won't be merged".
+      options:
+        - label: This doesn't need a server, tracking, or a machine deciding who matters.
+          required: true

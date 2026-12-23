@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Each page's Content-Security-Policy allows exactly one script: the one whose SHA-384 is written in it.
      node scripts/csp-hash.mjs           check; exits 1 if a page was edited and its hash wasn't updated
-     node scripts/csp-hash.mjs --write   update the hashes after an edit */
+     node scripts/csp-hash.mjs --write   update the hashes after an edit
+     node scripts/csp-hash.mjs --files   print a fingerprint of each whole page, for the release notes */
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -23,6 +24,7 @@ export function inspect(page){
 
 if (process.argv[1] && path.resolve(process.argv[1]) === self){
   const write = process.argv.includes("--write");
+  if (process.argv.includes("--files")) for (const page of PAGES) console.log("sha384-" + createHash("sha384").update(fs.readFileSync(path.join(root, page))).digest("base64") + "  " + page);
   let stale = 0;
   for (const page of PAGES){
     const r = inspect(page);

@@ -6,21 +6,28 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 **New**
 - **Connect Bluesky, Mastodon or GitHub.** A second window (`connect.html`) loads who you follow and who follows you, and after you've swiped it makes the changes: unfollow, follow back, and remove followers on Mastodon. You see the full list first. You can stop, carry on and undo. Sign-ins are held in memory and forgotten when the window closes.
 - **Maxfolio, behind a switch** ([ADR-005](docs/adr/ADR-005-maxfolio.md)). Flip it in the title bar and practise on people who don't exist, in a parody network that uses eight real tricks and tells you each time one catches you. The Normalcy Meter keeps count. Flip it back and you're where you left off; your own list isn't touched.
-- **When do you post?** In Maxfolio, load an export to see the hours and years you post. Only the times are read.
+- **When do you post?** In Maxfolio, load an export to see the hours and years you post. Only the times are used, never the words.
 - **A new look**, taken from the logo: grey, teal and a title bar, in light and dark, with a new icon. The app is now called "Winnow with Maxfolio".
 - **A guide for everywhere else.** For Instagram, X, TikTok, Threads, LinkedIn, Facebook, YouTube, Reddit and Twitch, Winnow opens each profile, copies the name, says which button to press and keeps count.
 - **Quick sweep**, now the default: keep, let go, follow back, not sure. Circles are still there.
 - **Go through only some people**, such as those who don't follow you back.
-- **More exports**: X archives, TikTok, LinkedIn, Facebook, YouTube Takeout and Mastodon CSV, straight from the ZIP. Pasted profile links know which app they're from.
+- **More exports**: X archives, TikTok, LinkedIn, Facebook, YouTube Takeout, Mastodon CSV and Instagram's web-page version, straight from the ZIP. Pasted profile links know which app they're from.
+- **Undo on the results screen.** It covers saving or clearing an order and going through a pile again, too. The ↩ next to every name sorts that person again, not only the ones you set aside.
+- **More ways to put a circle in order.** ↑ ↓ buttons on every row, swiping in duels, and switching between dragging, duels and a top few without losing the people you've placed. If you save, duels carry on after a reload.
+- **Export one pile** on its own.
+- **Help** behind the ? in the title bar. Step 2 now says where the circles come from.
 - **Results so far**: leave the cards at any point, apply what you've sorted, and carry on later.
 - The piles under the card are buttons, for anyone who can't or doesn't want to swipe.
-- Installs as before, and saved sessions from rc.2 still open.
+- Installs as before, now with icons for phones and launchers that don't take SVG, and saved sessions from rc.2 still open.
+- **For anyone who wants to help**: [how to contribute](CONTRIBUTING.md), forms for bugs, ideas and exports that won't load, a [release checklist](docs/RELEASING.md), and a list of [where the app differs from its plan](docs/README.md).
 
 **Changed**
 - In the two-pass rough sweep, → now means keep and ← means set aside, the same way round as the quick sweep.
 - `index.html` still can't go online. Its script is now allowed by hash instead of `'unsafe-inline'`, so run `node scripts/csp-hash.mjs --write` after editing it.
 - Saving over a different saved session asks first.
-- The test suite now checks the plan's size budget, 150 KB gzipped. Both pages together use 68 KB of it.
+- The test suite now checks the plan's size budget, 150 KB gzipped. Both pages together use 80 KB of it.
+- Long piles show 200 people at a time, with a button for the rest.
+- A second test, `tests/browser.mjs`, goes through a whole session in a real browser and fails if a single request is made. GitHub runs both tests on every pull request, plus axe-core's accessibility rules.
 
 **Fixed**
 - Demo people kept only one of their followers/following marks when lists were merged.
@@ -40,7 +47,19 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - On narrow phones the start screen was wider than the screen once people were loaded.
 - A pasted line with thousands of commas froze the page.
 - For screen readers and voice control, the drop box is now called what's written on it, and the boxes for top picks, pile names and contact cadence have names.
-- The Undo in "Ranking cleared" and "back in the queue" messages wasn't saved.
+- The Undo in "Ranking cleared" and "back in the queue" messages wasn't saved. It also undid whatever you'd done last, even if that wasn't what the message was about.
+- "Saved on this device" came up even when the browser had refused to save.
+- Wipe could leave a copy in the browser's other storage and still say everything was gone.
+- Several names on one line with commas between them were read as one, or refused.
+- The number in "Pick your top" did nothing.
+- Past the first 200 people set aside, nobody could be restored.
+- The pace counted a night's break as sorting time.
+- ZIPs too big for memory failed, and so did the newer ZIP64 kind. Winnow now reads them piece by piece, and says so when one is locked with a password.
+- Names in a Word file with line breaks instead of paragraphs ran together.
+- On a plain http address the copy buttons did nothing at all.
+- Screen readers weren't told that a new screen had opened, who the next person was, or which two people a duel was about.
+- Right-to-left names could scramble the line they were on.
+- The file picker sat inside the drop box's button, the page had no main landmark, and the top picks screen skipped a heading level. All three confuse screen readers.
 
 ## Unreleased (build guide, 2026-11-24)
 - `docs/Winnow-Build-Guide.docx`: a 77-page, step-by-step build guide written against rc.2, with 217 verified sources. It records twelve findings (including the one-slot pointer drag in the reorder list, duplicate top-K buttons, `following_1.json`, CSV formula injection and `'unsafe-inline'`) with fixes tested on a scratch copy. The app itself is unchanged.

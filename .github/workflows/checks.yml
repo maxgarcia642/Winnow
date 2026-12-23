@@ -1,0 +1,43 @@
+# Runs the tests on every pull request and on every push to main. It publishes nothing.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: The logic, exactly as it ships
+        run: node tests/run-tests.mjs
+
+      # Winnow itself has no dependencies. This one is only used here, and only if it's the very file we expect.
+      - name: Get axe-core for the accessibility rules
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm pack axe-core@4.14.1 --silent
+          echo "1477dafa598d8d065f273d6af302aa203c02e83131707b7fa648cd41bd3d6b734f8c22a0dab86ee6a6f64b8afbe804b214d36db85a2826965edfb3a0b9d546b5  axe-core-4.14.1.tgz" | sha512sum --check --strict
+          tar -xzf axe-core-4.14.1.tgz package/axe.min.js
+
+      - name: A whole session in a real browser
+        run: node tests/browser.mjs
+        env:
+          AXE: ${{ runner.temp }}/package/axe.min.js

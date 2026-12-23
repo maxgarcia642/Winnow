@@ -1,0 +1,222 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: MIT
+   Opens the real pages in a real browser, goes through a whole session and counts every request on the way,
+   the service worker's included (guide, chapter 20). Needs Chrome, Edge or Chromium, and nothing else.
+     node tests/browser.mjs
+     CHROME=/path/to/chrome      if it isn't in the usual place
+     AXE=/path/to/axe.min.js     also run axe-core's accessibility rules on every screen, in light and in dark
+     PATIENCE=4                  wait four times as long, on a busy computer */
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PATIENCE = +process.env.PATIENCE || 1;
+const axe = process.env.AXE ? fs.readFileSync(process.env.AXE, "utf8") : "";
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+let passed = 0, failed = 0;
+function ok(cond, name, got){
+  if (cond){ passed++; console.log("  ✓ " + name); }
+  else { failed++; console.log("  ✗ FAIL: " + name + (got === undefined ? "" : "\n      got: " + JSON.stringify(got))); }
+}
+
+const inFolders = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"].filter((k) => process.env[k])
+  .flatMap((k) => ["Google\\Chrome\\Application\\chrome.exe", "Microsoft\\Edge\\Application\\msedge.exe"].map((p) => path.join(process.env[k], p)));
+const CHROME = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ...inFolders].find((p) => fs.existsSync(p));
+if (!CHROME){ console.error("No Chrome, Edge or Chromium found. Set CHROME to its path."); process.exit(2); }
+
+/* the folder on a web address, because a service worker only runs on one */
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const server = http.createServer((req, res) => {
+  const file = path.join(root, new URL(req.url, "http://localhost").pathname.replace(/^\/$/, "/index.html")), type = TYPES[path.extname(file)];
+  if (path.dirname(file) !== root || !type || !fs.existsSync(file)) return res.writeHead(404).end();
+  res.writeHead(200, { "content-type": type }).end(fs.readFileSync(file));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const site = "http://localhost:" + server.address().port + "/";
+
+/* ---------------- the browser, over its DevTools protocol ---------------- */
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "winnow-test-")), downloads = path.join(dir, "downloads");
+const child = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + dir, "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+  "--disable-component-extensions-with-background-pages", "--disable-component-update", "--disable-sync", "--disable-gpu", "--mute-audio", "--disable-features=Translate,MediaRouter,OptimizationHints",
+  "--disable-background-networking", "--window-size=1000,860", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost", "about:blank"], { stdio: "ignore" });
+const giveUp = setTimeout(() => finish(new Error("the whole run took too long")), 240000 * PATIENCE);
+let ws, tab, count = 0, asked = 0;      // asked: how often the page wanted to know if you really mean to leave
+const waiting = new Map(), sessions = new Map(), requests = [], errors = [];      // sessions: id -> { type, targetId }
+/* every question gets an answer or an error, so nothing can wait forever */
+const send = (method, params, sessionId) => new Promise((yes, no) => {
+  const id = ++count, late = setTimeout(() => { waiting.delete(id); no(new Error(method + ": no answer")); }, 30000 * PATIENCE);
+  waiting.set(id, { yes, no, method, late }); ws.send(JSON.stringify({ id, method, params: params || {}, sessionId }));
+});
+
+async function finish(error){
+  clearTimeout(giveUp);
+  if (error) ok(false, error.message);
+  if (ws && ws.readyState === 1) send("Browser.close").catch(() => {});
+  for (let i = 0; i < 40 && child.exitCode === null; i++) await pause(100);
+  /* on Windows, stopping only the first process would leave the others running */
+  if (child.exitCode === null) process.platform === "win32" ? spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }) : child.kill("SIGKILL");
+  server.close();
+  for (let i = 0; i < 20; i++){ await pause(250); try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch (e){} }      // Windows lets go of the files a moment later
+  console.log("\n  " + passed + " passed · " + failed + " failed");
+  process.exit(failed ? 1 : 0);
+}
+async function until(what, test, ms){
+  for (const end = Date.now() + (ms || 20000) * PATIENCE;;){
+    const v = await test(); if (v) return v;
+    if (Date.now() > end) throw new Error("waited too long for " + what);
+    await pause(30);
+  }
+}
+async function connect(){
+  const file = path.join(dir, "DevToolsActivePort");
+  await until("the browser to start", () => fs.existsSync(file) && fs.readFileSync(file, "utf8").includes("\n"), 30000);
+  const [port, where] = fs.readFileSync(file, "utf8").trim().split("\n");
+  ws = new WebSocket("ws://127.0.0.1:" + port + where.trim());
+  await new Promise((yes, no) => { ws.onopen = yes; ws.onerror = no; });
+  ws.onmessage = ({ data }) => {
+    const d = JSON.parse(data), p = d.params;
+    if (d.id){ const w = waiting.get(d.id); waiting.delete(d.id); clearTimeout(w?.late); if (w) d.error ? w.no(new Error(w.method + ": " + d.error.message)) : w.yes(d.result); return; }
+    if (d.method === "Target.attachedToTarget"){
+      /* it waits until we're listening, so not even its first request is missed */
+      sessions.set(p.sessionId, p.targetInfo);
+      for (const m of ["Network.enable", "Runtime.enable", "Log.enable", "Page.enable", "Runtime.runIfWaitingForDebugger"]) send(m, {}, p.sessionId).catch(() => {});
+    }
+    /* our own tab and every worker. The browser has pages of its own open, which are not our business. */
+    const from = sessions.get(d.sessionId); if (!from || (d.sessionId !== tab && !/worker|iframe/.test(from.type))) return;
+    if (d.method === "Network.requestWillBeSent" && !/^(data|blob):/.test(p.request.url)) requests.push({ by: from.type, url: p.request.url });
+    if (d.method === "Page.javascriptDialogOpening"){ asked++; send("Page.handleJavaScriptDialog", { accept: true }, d.sessionId).catch(() => {}); }
+    if (d.method === "Runtime.exceptionThrown") errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
+    if (d.method === "Runtime.consoleAPICalled" && p.type === "error") errors.push(p.args.map((a) => a.value || a.description).join(" "));
+    if (d.method === "Log.entryAdded" && p.entry.level === "error") errors.push(p.entry.text);
+  };
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
+  await send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+}
+
+/* ---------------- one tab ---------------- */
+const cmd = (method, params) => send(method, params, tab);
+async function ev(expression){
+  const r = await cmd("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+  if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description || r.exceptionDetails.text) + " in " + expression.slice(0, 120));
+  return r.result.value;
+}
+const see = (expression) => until(expression, () => ev(expression).catch(() => false));
+const showing = (id) => see("document.getElementById('screen-" + id + "').matches('.active')");
+const words = (sel) => ev("document.querySelector(" + JSON.stringify(sel) + ").innerText");
+const look = (scheme) => cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }, { name: "prefers-color-scheme", value: scheme }] });
+async function open(url){ await cmd("Page.navigate", { url }); await pause(100); await see("document.readyState === 'complete' && location.href === " + JSON.stringify(url)); }
+/* the icon and the manifest come a moment after the page: wait for a second of silence */
+async function quiet(){ for (let n = -1; n !== requests.length;){ n = requests.length; await pause(1000 * PATIENCE); } }
+/* a css selector, or "=Text" for the first button on screen that starts with it. Something lying on top of it counts as not there. */
+async function click(what){
+  const find = what[0] === "=" ? "[...document.querySelectorAll('button')].find((b) => b.offsetParent && b.innerText.trim().startsWith(" + JSON.stringify(what.slice(1)) + "))" : "document.querySelector(" + JSON.stringify(what) + ")";
+  const at = await until("a way to press " + what, () => ev("(() => { const e = " + find + "; if (!e || !e.offsetParent || e.disabled) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return e.contains(document.elementFromPoint(x, y)) ? { x, y } : null; })()").catch(() => null));
+  for (const type of ["mousePressed", "mouseReleased"]) await cmd("Input.dispatchMouseEvent", Object.assign({ type, button: "left", clickCount: 1 }, at));
+}
+const CODES = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Escape: 27, " ": 32 };
+async function key(k){ for (const type of ["rawKeyDown", "keyUp"]) await cmd("Input.dispatchKeyEvent", { type, key: k, code: k === " " ? "Space" : k, windowsVirtualKeyCode: CODES[k] }); }
+/* a key that should bring up the next card, or the next pair */
+async function next(k, sel, screen){ const was = await words(sel); await key(k); await see("document.querySelector('#screen-" + screen + ".active') === null || document.querySelector(" + JSON.stringify(sel) + ").innerText !== " + JSON.stringify(was)); }
+
+/* everything a screen reader can land on needs a name it can say; axe-core knows the rest of the rules a machine can check */
+async function sweep(where){
+  const { nodes } = await cmd("Accessibility.getFullAXTree");
+  const bare = nodes.filter((n) => !n.ignored && /^(button|textbox|spinbutton|combobox|checkbox|switch|link|heading|image|dialog|DisclosureTriangle)$/.test(n.role?.value) && !(n.name?.value || "").trim()).map((n) => n.role.value);
+  ok(!bare.length, where + ": everything has a name", bare);
+  if (!axe) return;
+  if (!(await ev("typeof axe === 'object'"))) await ev(axe + "\n;0");
+  for (const scheme of ["light", "dark"]){
+    await look(scheme);
+    const found = await ev("axe.run(document, { preload: false, resultTypes: ['violations'] }).then((r) => r.violations.map((v) => v.id + ' (' + v.impact + '): ' + v.nodes.slice(0, 4).map((n) => n.target.join(' ')).join(' | ')))");
+    ok(!found.length, where + ", " + scheme + ": nothing for axe-core to report", found);
+  }
+}
+
+try {
+  await connect();
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  tab = await until("a tab", () => ([...sessions].find(([, t]) => t.targetId === targetId) || [])[0]);
+  await look("light");
+
+  console.log("\n== Opened from disk ==");
+  const disk = pathToFileURL(path.join(root, "index.html")).href, folder = disk.replace("index.html", "");
+  await open(disk); await quiet();
+  const loaded = requests.length;
+  ok(loaded > 0 && requests.every((r) => r.url.startsWith(folder)), "it only asks for its own files (" + loaded + ")", requests);
+  await click("=Got it"); await click("#demobtn"); await click("#startbtn"); await showing("triage");
+  for (const k of ["ArrowRight", "ArrowLeft", "ArrowUp"]) await next(k, "#statbar", "triage");
+  ok(requests.length === loaded, "and for nothing while you sort", requests.slice(loaded));
+
+  console.log("\n== On a web address, first visit ==");
+  let from = requests.length;
+  await open(site);
+  ok(asked === 1, "leaving with three people sorted and nothing saved asks first", asked);
+  let worker; await until("the service worker", async () => (worker = await ev("navigator.serviceWorker.getRegistration().then((r) => (r && (r.installing || r.waiting || r.active) || { state: 'not there yet' }).state)")) === "activated").catch((e) => { throw new Error(e.message + ": " + worker); });
+  await quiet();
+  const first = requests.slice(from), outside = first.filter((r) => !r.url.startsWith(site));
+  ok(first.some((r) => r.by === "page") && first.some((r) => r.by === "service_worker"), "requests are counted, the service worker's too (" + first.length + ")", first);
+  ok(!outside.length, "every one of them asks for Winnow's own files", outside);
+  await sweep("Welcome"); await key("Escape"); await sweep("Start screen");
+
+  console.log("\n== A whole session ==");
+  from = requests.length;
+  await click("#helpbtn"); await see("document.querySelector('#modalback.open')"); await sweep("Help"); await key("Escape");
+  await click("#demobtn");
+  await ev("(() => { const s = document.querySelector('#presetsel'); s.value = 'dunbar'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  await click("#startbtn"); await showing("triage"); await sweep("Cards");
+  for (let i = 0; i < 120; i++){
+    await next(i < 8 ? "ArrowLeft" : i < 28 ? "ArrowUp" : i < 90 ? "ArrowRight" : " ", "#statbar", "triage"); if (i !== 49) continue;
+    await see("document.querySelector('#modalback.open')"); await sweep("The question about saving");
+    await key("ArrowRight"); await see("!document.querySelector('#modalback.open')");
+    ok(/^50 \/ 120/.test(await words("#statbar")), "after 50 people it asks about saving; an arrow key says not now, and sorts nobody", await words("#statbar"));
+  }
+  await showing("results"); await sweep("Results");
+
+  await click("=Rank"); await showing("reorder"); await sweep("Order by dragging");
+  const names = "[...document.querySelectorAll('#reolist li')].map((l) => l.querySelector('bdi').innerText)", before = await ev(names);
+  await click("#reolist li:nth-child(1) .step:nth-of-type(2)");
+  const after = await ev(names);
+  ok(after[0] === before[1] && after[1] === before[0], "↓ moves the first one down a place", after);
+  await click("#reodone"); await showing("results");
+
+  await click("=Rank"); await click("=Quick duels"); await showing("duel"); await sweep("Duels");
+  let choices = 0; for (; await ev("!!document.querySelector('#screen-duel.active')"); choices++) await next(choices % 3 ? "ArrowLeft" : "ArrowRight", ".duelpair", "duel");
+  ok(choices > 19 && choices <= 69, "20 people ordered in " + choices + " choices, never more than 69");
+
+  await click("=Rank"); await showing("topk"); await click("=＋ pick"); await click("=＋ pick"); await sweep("Top picks");
+  await click("#topkdone"); await showing("results");
+
+  await click("#dlcsv");
+  const csv = await until("the CSV", () => { const f = fs.existsSync(downloads) && fs.readdirSync(downloads).find((n) => n.endsWith(".csv")); return f && fs.readFileSync(path.join(downloads, f), "utf8"); });
+  const ranked = csv.trim().split(/\r?\n/).slice(1).filter((l) => /,\d+,/.test(l)).length;
+  ok(csv.trim().split(/\r?\n/).length === 121 && ranked === 30, "the CSV has all 120 people, and a rank for the 30 who were ordered", ranked);
+
+  await click("#mxswitch"); await showing("maxfolio"); await sweep("Maxfolio");
+  await click("#mxdeal"); await showing("triage"); await sweep("Maxfolio card");
+  await click("#mxswitch"); await showing("results");
+  ok(/120/.test(await words("#resstats")), "the list is back after Maxfolio", await words("#resstats"));
+  ok(requests.length === from, "not one request in the whole session", requests.slice(from));
+  ok(!errors.length, "no errors in the console", errors);
+
+  console.log("\n== The browser enforces it ==");
+  const refused = (code) => ev("new Promise((done) => { addEventListener('securitypolicyviolation', (e) => done(e.effectiveDirective), { once: true }); " + code + "; setTimeout(() => done('nothing stopped it'), 3000); })");
+  ok(await refused("fetch('https://example.com/').catch(() => {})") === "connect-src", "a request to somewhere else is refused");
+  ok(await refused("const s = document.createElement('script'); s.textContent = 'window.gotIn = 1'; document.head.append(s)") === "script-src-elem" && !(await ev("window.gotIn")), "so is a script that isn't Winnow's own");
+  errors.length = 0;
+
+  console.log("\n== The connector, on its own ==");
+  from = requests.length;
+  await open(site + "connect.html"); await sweep("Connector");
+  ok(requests.slice(from).every((r) => r.url.startsWith(site)), "it asks nobody anything until you do", requests.slice(from));
+
+  console.log("\n== Offline ==");
+  server.close(); server.closeAllConnections();
+  await open(site);
+  ok(await words("#appname") === "Keep the signal, gently", "Winnow still opens with the server gone");
+  ok(!errors.length, "no errors in the console", errors);
+  await finish();
+} catch (e){ await finish(e); }
