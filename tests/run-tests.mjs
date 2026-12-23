@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PAGES, inspect } from "../scripts/csp-hash.mjs";
+import { C, connectorTests } from "./connector.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
@@ -22,7 +23,8 @@ const factory = new Function(CORE + `
            zipHasSupport, zipEntries, zipExtract, docxTextFromXml, makeFixture, PRESETS, CADENCES,
            SessionEngine, worstInsertCost, expectedInsertCost, worstCaseTotal, expectedTotal,
            DuelRun, duelConsistent, RANK_THRESHOLDS, rankMethodsFor, exportCSV, exportJSON, importWinnowJSON,
-           safeHref, isRelationshipFile };
+           safeHref, PLATFORMS, KINDS, verbOf, stepsFor, profileUrl, profileFromUrl, nameOf, wrapPoints, withPlatform, EXPORT_FILE, parseExport, fixMeta,
+           peopleFromConnector, relationOf, buildPlan, recordApplied, forgetApplied };
 `);
 const W = factory();
 
@@ -345,6 +347,8 @@ section("ZIP reader (FR-15)");
   const dt = new TextDecoder().decode(await W.zipExtract(dz, de));
   ok(de.method === 8 && W.parseInstagramJSON(dt, "").entries[0].username === "deflated_person", "compressed (deflate) entry inflated and parsed");
   ok(W.roleFromFilename(de.name) === "following", "role comes from the file, not from the followers_and_following folder");
+  const win = new Uint8Array(dz.slice(0)); for (const at of [30, dl.length + 46]) for (let i = 0; i < dn.length; i++) if (win[at + i] === 0x2f) win[at + i] = 0x5c;
+  ok(W.EXPORT_FILE.test(W.zipEntries(win.buffer)[0].name) && W.EXPORT_FILE.test(de.name), "a ZIP made by Windows PowerShell has backslashes in its names, and works too");
 }
 
 section("Fixes since rc.2");
@@ -363,7 +367,8 @@ section("Fixes since rc.2");
   ok(titled.entries[0].username === "title_person" && titled.entries[0].displayName === "" && titled.role === "following", "username read from the title in newer exports");
   const linked = W.parseInstagramJSON(JSON.stringify([{ title: "", string_list_data: [{ href: "https://www.instagram.com/only.link" }] }]), "followers");
   ok(linked.entries[0].username === "only.link", "username read from the link when nothing else has it");
-  ok(["following.json", "a/following_1.json", "followers_2.json"].every(W.isRelationshipFile) && !["close_friends.json", "following_hashtags.json", "followers.html"].some(W.isRelationshipFile), "numbered following files are found, look-alikes are not");
+  const inZip = (n) => W.EXPORT_FILE.test(n);
+  ok(["following.json", "a/following_1.json", "followers_2.json"].every(inZip) && !["close_friends.json", "following_hashtags.json", "followers.html"].some(inZip), "numbered following files are found, look-alikes are not");
 
   ok(W.csvEscape('=HYPERLINK("http://x")') === `"'=HYPERLINK(""http://x"")"`, "a formula in a name can't run in a spreadsheet");
   ok(W.csvEscape("fern_glade") === "fern_glade" && W.csvEscape(12) === "12", "ordinary cells are unchanged");
@@ -373,8 +378,98 @@ section("Fixes since rc.2");
   ok(odd.entries[0].username === "ann-lee" && odd.entries[1].username === "bo@social.example", "hyphens and @user@server survive in (@handle)");
 }
 
+/* ---------------- platforms, plan, quick sweep (ADR-004) ---------------- */
+section("Profile links");
+{
+  const LINKS = { "https://www.instagram.com/fern.glade/": "instagram fern.glade", "x.com/fern?s=20": "x fern", "https://twitter.com/fern": "x fern", "https://www.tiktok.com/@fern": "tiktok fern",
+    "https://www.threads.net/@fern": "threads fern", "https://de.linkedin.com/in/ada-fernglade-12/": "linkedin ada-fernglade-12", "https://www.youtube.com/@Fern": "youtube Fern", "https://www.youtube.com/channel/UCabc": "youtube UCabc",
+    "https://old.reddit.com/user/fern": "reddit fern", "https://bsky.app/profile/fern.example": "bluesky fern.example", "https://github.com/fern": "github fern", "https://social.example/@fern": "mastodon fern@social.example",
+    "https://www.linkedin.com/company/acme": "", "https://example.com/about": "", "https://www.instagram.com/": "", "https://%zz": "" };
+  const wrong = Object.entries(LINKS).filter(([u, want]) => { const r = W.profileFromUrl(u); return (r ? r.platform + " " + r.username : "") !== want; });
+  ok(!wrong.length, "links from eleven platforms are recognised, and non-profiles aren't" + (wrong.length ? " — " + JSON.stringify(wrong) : ""));
+  const r = W.parsePaste("https://www.tiktok.com/@fern\nmoss.field\nx.com/fern");
+  ok(r.entries.map(e => e.id).join() === "tiktok:fern,moss.field,x:fern" && r.entries[2].href === "https://x.com/fern", "pasted links know their platform; a dotted name isn't a link");
+  const same = W.mergeEntries([{ entries: [W.makeEntry("fern", { platform: "x" }), W.makeEntry("fern", { platform: "instagram" }), W.makeEntry("fern")], roles: [] }]).entries;
+  ok(same.length === 2, "one handle on two platforms stays two people");
+  const b = W.withPlatform([W.makeEntry("fern"), W.makeEntry("wren.example")], "bluesky");
+  ok(b[0].username === "fern.bsky.social" && b[1].id === "bluesky:wren.example" && W.profileUrl("mastodon", "fern@social.example") === "https://social.example/@fern" && W.profileUrl("x", "a/b") === "https://x.com/a%2Fb", "names get full addresses, and can't add to the path");
+  ok(Object.entries(W.PLATFORMS).every(([k, P]) => P.can.every(kind => W.KINDS.includes(kind) && W.verbOf(k, kind) && (P.how === "connect" || W.stepsFor(k, kind))) && (P.how !== "connect" || C.checkPlan({ platform: k, items: P.can.map((kind, i) => ({ key: "k" + i, kind, username: "u" })) }).items.length === P.can.length)), "every action offered has words for it, and the connector agrees it can do its share");
+}
+
+section("Export files from other platforms");
+{
+  const x = W.parseExport("data/following.js", 'window.YTD.following.part0 = [ { "following" : { "accountId" : "42", "userLink" : "https://twitter.com/intent/user?user_id=42" } } ]');
+  ok(x.entries[0].id === "x:42" && x.entries[0].rid === "42" && x.entries[0].sources.join() === "following" && W.nameOf(x.entries[0]) === "X account 42" && x.entries[0].href.includes("user_id=42"), "X archive: read as data, shown as a number with a link");
+  ok(W.parseExport("following.js", "alert(1)").errors.length === 1, "a script that isn't an archive is refused, not run");
+  const t = W.parseExport("user_data_tiktok.json", JSON.stringify({ "Your Activity": { Follower: { FansList: [{ Date: "2021-05-12 10:00:00", UserName: "fern" }, { UserName: "moss" }] }, Following: { Following: [{ UserName: "Fern" }] } } }));
+  ok(t.entries.length === 2 && W.overlapOf(t.entries[0]) === "mutual" && W.overlapOf(t.entries[1]) === "follows you", "TikTok: both lists, one person on both");
+  const l = W.parseExport("Connections.csv", 'Notes:\n"When exporting, some emails are missing"\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nAda,Fernglade,https://www.linkedin.com/in/ada-f,a@x.example,"Moss, Inc",Botanist,01 Jan 2024\n,,,,,,\n');
+  ok(l.entries.length === 1 && W.nameOf(l.entries[0]) === "Ada Fernglade" && l.entries[0].note === "Botanist, Moss, Inc" && !JSON.stringify(l.entries).includes("a@x.example"), "LinkedIn: notes skipped, name and job kept, email left out");
+  const fb = W.parseExport("your_friends.json", '{"friends_v2":[{"name":"Jos\\u00c3\\u00a9 Moss","timestamp":1}]}');
+  ok(fb.entries[0].displayName === "José Moss" && W.fixMeta("José") === "José", "Facebook: broken accents repaired, good ones left alone");
+  const m = W.parseExport("following_accounts.csv", "Account address,Show boosts\nfern@social.example,true");
+  ok(m.entries[0].id === "mastodon:fern@social.example" && W.overlapOf(m.entries[0]) === "you follow", "Mastodon: follows file");
+  ok(W.wrapPoints("@ada.fern-glade").join("|") === "@|ada.|fern-|glade" && W.wrapPoints("moss").join("|") === "moss", "long handles wrap after dots and dashes, never inside a word");
+  const y = W.parseExport("Abos.csv", "Kanal-ID,Kanal-URL,Kanaltitel\nUC1,http://www.youtube.com/channel/UC1,Fern TV");
+  ok(y.entries[0].id === "youtube:uc1" && W.nameOf(y.entries[0]) === "Fern TV", "YouTube: works with translated headers");
+  ok(["a/data/follower.js", "data/following-part1.js", "user_data_tiktok.json", "Connections.csv", "x/subscriptions.csv", "connections/friends/your_friends.json"].every(n => W.EXPORT_FILE.test(n)) && !["data/tweets.js", "messages.csv", "unfollowing.json"].some(n => W.EXPORT_FILE.test(n)), "only the follower files are opened inside a ZIP");
+}
+
+section("Plan: what changes on the account");
+{
+  const E = (n, p, src) => W.makeEntry(n, { platform: p, sources: src }), F = "followers", G = "following";
+  const sort = (entries, piles, opts) => { const s = new W.SessionEngine().init(entries, Object.assign({ layout: "swipe", tiers: W.PRESETS.quick.tiers }, opts)); for (const p of piles) s.assign(p); return s; };
+  const show = (s) => Object.entries(W.buildPlan(s)).map(([p, g]) => p + ":" + W.KINDS.flatMap(k => g[k].map(i => k + " " + i.username)).join("|") + (g.cant ? "|cant " + g.cant : "")).join(";");
+  const four = () => [E("mutual", "instagram", [F, G]), E("mine", "instagram", [G]), E("fan", "instagram", [F]), E("unsaid", "instagram", [])];
+  ok(show(sort(four(), ["bin", "bin", "bin", "bin"])) === "instagram:unfollow mutual|unfollow mine|unfollow unsaid|remove mutual|remove fan", "letting go: unfollow who you follow, remove who follows you, assume you follow when the list didn't say");
+  ok(show(sort(four(), ["t1", "t1", "t1", "t1"])) === "" && show(sort(four(), ["t3", "t3", "t3", "t3"])) === "", "keeping people, or not being sure, changes nothing");
+  ok(show(sort(four(), ["t2", "t2", "t2", "t2"])) === "instagram:follow fan|follow unsaid", "follow back only touches people you don't follow yet");
+  ok(show(sort(four(), ["t1", "t1", "t1", "t1"], { layout: "circles", tiers: W.PRESETS.dunbar.tiers })) === "instagram:follow fan", "with circles, followers you kept can be followed back");
+  ok(show(sort([E("a", "bluesky", [F, G]), E("b", "linkedin", [F, G])], ["bin", "bin"])) === "bluesky:unfollow a|cant 1;linkedin:unfollow b", "Bluesky can't remove followers and says so; one LinkedIn removal ends both sides");
+
+  const s = sort(four(), ["bin", "bin", "t1", "t1"]);
+  W.recordApplied(s, "mutual", "unfollow"); W.recordApplied(s, "mine", "gone");
+  ok(show(s) === "instagram:remove mutual", "done changes and vanished accounts drop out of the plan");
+  s.restoreFromBin("mutual"); s.assign("t1");
+  ok(show(s) === "instagram:follow mutual", "changing your mind about someone already unfollowed offers to follow them again");
+  W.forgetApplied(s, "mutual", "unfollow");
+  ok(show(s) === "", "an undone change leaves no trace");
+  const u = sort([E("nowhere", "", [])], ["bin"]);
+  ok(Object.keys(W.buildPlan(u))[0] === "" && (u.platform = "threads") && W.buildPlan(u).threads.unfollow[0].href === "https://www.threads.com/@nowhere", "people from an unlabelled list wait until you say where they are");
+  const key = W.buildPlan(sort([E("a", "bluesky", [G])], ["bin"])).bluesky.unfollow[0].key;
+  ok(key.slice(key.indexOf(":") + 1) === "bluesky:a", "a result finds its way back to the right person");
+}
+
+section("Quick sweep + what is saved");
+{
+  const s = new W.SessionEngine().init([W.makeEntry("a", { platform: "bluesky", rid: "did:plc:a", note: "bio", sources: ["following"] }), W.makeEntry("b"), W.makeEntry("c")], { layout: "swipe", tiers: W.PRESETS.quick.tiers, binName: "Let go", accounts: { bluesky: { id: "did:me", handle: "me" } }, platform: "x" });
+  s.assign("bin"); s.assign("t3"); s.assign("t3");
+  W.recordApplied(s, "bluesky:a", "unfollow", 5);
+  const same = (r) => r.layout === "swipe" && r.accounts.bluesky.id === "did:me" && r.platform === "x" && r.applied["bluesky:a"].unfollow === 5 && r.byId.get("bluesky:a").rid === "did:plc:a" && r.byId.get("bluesky:a").note === "bio";
+  ok(same(W.SessionEngine.restore(JSON.parse(JSON.stringify(s.serialize())))), "saving keeps the layout, the account and what was applied");
+  ok(same(W.importWinnowJSON(W.exportJSON(s))), "so does a JSON export");
+  const rows = W.csvRows(W.exportCSV(s)), back = W.parseCSV(W.exportCSV(s));
+  ok(rows[0].at(-1) === "platform" && back.entries.find(e => e.username === "a").platform === "bluesky" && W.overlapOf(back.entries.find(e => e.username === "a")) === "you follow", "CSV ends with the platform, and reads it back");
+  ok(s.requeue("t3") === 2 && !s.done() && s.remaining() === 2, "a whole pile can be gone through again");
+  const old = W.SessionEngine.restore({ app: "winnow", entries: [{ username: "x", id: "x", sources: ["list"] }], queue: ["x"], cursor: 0 });
+  ok(old.layout === "circles" && old.demo === false && Object.keys(old.applied).length === 0, "sessions saved by rc.2 still open");
+}
+
+section("Lists from the connector window");
+{
+  const msg = { platform: "mastodon", account: { id: "s/1", handle: "me@s" }, following: [{ username: "a@s", rid: "s/2", name: "A", bio: "hi", last: "2024-01-02", href: "https://s/@a" }, { username: "has space" }, { username: 5 }, null], followers: [{ username: "a@s", href: "javascript:alert(1)" }] };
+  const r = W.peopleFromConnector(msg), all = W.mergeEntries([{ entries: r.entries }]).entries;
+  ok(all.length === 1 && W.overlapOf(all[0]) === "mutual" && all[0].rid === "s/2" && all[0].last === "2024-01-02" && all[0].href === "https://s/@a", "both lists merge; junk rows and script links don't get in");
+  ok(W.peopleFromConnector(Object.assign({}, msg, { platform: "instagram" })) === null && W.peopleFromConnector(Object.assign({}, msg, { account: null })) === null && W.peopleFromConnector(null) === null, "anything without a known platform and account is ignored");
+}
+
+await connectorTests(ok, section);
+
 section("Content-Security-Policy");
 {
+  ok(C.CONNECT_VERSION === W.WINNOW_VERSION && fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8").includes('"winnow-v' + W.WINNOW_VERSION + '"'), "all three files carry version " + W.WINNOW_VERSION);
+  ok(Buffer.byteLength(html) < 150000, "index.html is under ADR-001's 150 KB (" + Math.round(Buffer.byteLength(html) / 1000) + " KB)");
+  ok(!/connect-src/.test(html.slice(0, 1500)) && !/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\b/.test(html.slice(html.indexOf("<script>"))), "index.html has no way to use the network, and no code that tries");
   for (const page of PAGES){
     const r = inspect(page);
     ok(r.ok, page + " allows only its own script, by hash");

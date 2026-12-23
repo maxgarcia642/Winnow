@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.1.0-rc.1 — 2026-12-23
+Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-connector.md)).
+
+**New**
+- **Connect Bluesky, Mastodon or GitHub.** A second window (`connect.html`) loads who you follow and who follows you, and after you've swiped it makes the changes: unfollow, follow back, and remove followers on Mastodon. You see the full list first. You can stop, carry on and undo. Sign-ins are held in memory and forgotten when the window closes.
+- **A guide for everywhere else.** For Instagram, X, TikTok, Threads, LinkedIn, Facebook, YouTube, Reddit and Twitch, Winnow opens each profile, copies the name, says which button to press and keeps count.
+- **Quick sweep**, now the default: keep, let go, follow back, not sure. Circles are still there.
+- **Go through only some people**, such as those who don't follow you back.
+- **More exports**: X archives, TikTok, LinkedIn, Facebook, YouTube Takeout and Mastodon CSV, straight from the ZIP. Pasted profile links know which app they're from.
+- **Results so far**: leave the cards at any point, apply what you've sorted, and carry on later.
+- The piles under the card are buttons, for anyone who can't or doesn't want to swipe.
+- Installs as before, and saved sessions from rc.2 still open.
+
+**Changed**
+- In the two-pass rough sweep, → now means keep and ← means set aside, the same way round as the quick sweep.
+- `index.html` still can't go online. Its script is now allowed by hash instead of `'unsafe-inline'`, so run `node scripts/csp-hash.mjs --write` after editing it.
+- Saving over a different saved session asks first.
+
+**Fixed**
+- Demo people kept only one of their followers/following marks when lists were merged.
+- Undoing a restore left the person in the queue twice.
+- A fast second key press could sort the next person before you saw them.
+- Space did nothing on a focused button, and arrow keys sorted people behind an open dialog.
+- Dialogs lost the keyboard focus and left key listeners behind.
+- Dragging a row in a ranking list moved one place and stopped.
+- "Fully order all" gained another copy of its button on every visit.
+- Newer Instagram exports (`following_1.json`, names in the title) came up empty.
+- ZIPs re-packed by Windows PowerShell came up empty.
+- Names that look like formulas could run in a spreadsheet after a CSV export.
+- Links that weren't http or https were kept on import.
+- The welcome came back on every visit if you closed it with Escape.
+- On narrow phones the start screen was wider than the screen once people were loaded.
+
 ## Unreleased (build guide, 2026-11-24)
 - `docs/Winnow-Build-Guide.docx`: a 77-page, step-by-step build guide written against rc.2, with 217 verified sources. It records twelve findings (including the one-slot pointer drag in the reorder list, duplicate top-K buttons, `following_1.json`, CSV formula injection and `'unsafe-inline'`) with fixes tested on a scratch copy. The app itself is unchanged.
 

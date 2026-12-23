@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-SL96l4rWHrZw+Vq7Muv1+eu1AA/PGE82QqhwR8TkYfEBAV31ikd+Q+2qZyUQK5kF'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-hSMkRMIMbb0qejsf/JF9tGl/juKcc5/9Xk2s546A5R8auiXRvFBzt+kI+P1QNSW/'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Winnow — keep the signal, gently</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -28,6 +28,7 @@ button:hover{border-color:var(--accent)}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button.quiet{background:transparent;border-color:transparent;color:var(--muted);text-decoration:underline}
 button.danger{color:var(--rust);border-color:var(--rust)}
+button:disabled{opacity:.5;cursor:default}
 button:focus-visible,[tabindex]:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--rust);outline-offset:2px}
 .wrap{max-width:880px;margin:0 auto;padding:20px 16px 60px}
 h1{font-family:var(--font-ui);font-weight:700;font-size:30px;margin:.2em 0;color:var(--accent)}
@@ -44,6 +45,7 @@ p{margin:.5em 0} .muted{color:var(--muted);font-size:14px} .small{font-size:13px
 hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 textarea{width:100%;min-height:110px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
 input[type=text],input[type=number],select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+select,label{max-width:100%}
 .drop{border:2px dashed var(--line);border-radius:var(--radius);padding:22px;text-align:center;color:var(--muted);transition:border-color .15s}
 .drop.over{border-color:var(--accent);color:var(--accent)}
 .filelist{font-family:var(--font-ui);font-size:13px}
@@ -56,7 +58,7 @@ input[type=text],input[type=number],select{background:var(--card);border:1px sol
   padding:22px;user-select:none;cursor:grab;will-change:transform}
 .tiercard.dragging{cursor:grabbing;transition:none}
 .tiercard.animate{transition:transform .18s ease, opacity .18s ease}
-.tiercard .uname{font-family:var(--font-ui);font-weight:700;font-size:clamp(22px,5vw,32px);word-break:break-all;text-align:center}
+.tiercard .uname{font-family:var(--font-ui);font-weight:700;font-size:clamp(21px,4.6vw,29px);line-height:1.3;max-width:100%;overflow-wrap:anywhere;text-align:center}
 .tiercard .dname{color:var(--muted);margin-top:6px;text-align:center}
 .tiercard .meta{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .hintlabel{position:absolute;font-family:var(--font-ui);font-weight:700;font-size:20px;padding:6px 14px;border-radius:10px;opacity:0;border:2px solid;background:var(--card)}
@@ -65,11 +67,16 @@ input[type=text],input[type=number],select{background:var(--card);border:1px sol
 .hintlabel.u{top:14px;left:50%;transform:translateX(-50%)}
 .hintlabel.d{bottom:14px;left:50%;transform:translateX(-50%)}
 .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
-.legend .cell{border:1px solid var(--line);border-left-width:6px;border-radius:10px;padding:7px 10px;font-family:var(--font-ui);font-size:13px;background:var(--card)}
+.legend .cell{border:1px solid var(--line);border-left-width:6px;border-radius:10px;padding:7px 10px;font-family:var(--font-ui);font-size:13px;background:var(--card);text-align:left}
+.legend button.cell{min-height:44px} .legend button.cell:hover:enabled{border-color:var(--accent)}
 .progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
 .progress>div{height:100%;background:var(--accent);width:0%}
 .statbar{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--font-ui);font-size:13px;color:var(--muted);margin:8px 0}
+.tiercard .note{font-size:14px;color:var(--muted);text-align:center;margin:12px 0 0;max-height:4.7em;overflow:hidden}
 /* ---- lists / results ---- */
+.tick{display:flex;gap:9px;align-items:flex-start;margin:7px 0;font-family:var(--font-ui)} .tick input{margin:5px 0 0;flex:none}
+.apply{border-left:6px solid var(--accent)} .apply h3{margin-top:14px} .pickscroll{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:2px 12px;margin-top:8px}
+summary{cursor:pointer;color:var(--accent);font-family:var(--font-ui)} details ul{margin:6px 0;padding-left:20px}
 .tierblock{border-left:6px solid var(--line)}
 .entryline{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-family:var(--font-ui);font-size:14px}
 .entryline:last-child{border-bottom:0}
@@ -108,30 +115,52 @@ a{color:var(--accent)}
 <!-- ============ LANDING ============ -->
 <section id="screen-landing" class="screen active" aria-labelledby="appname">
   <div class="spread">
-    <div><h1 id="appname">Winnow</h1><p class="muted" style="margin-top:-6px">A decade of follows, winnowed — the people who matter, in circles you choose, and no one thrown to the wind. Nothing ever leaves this device.</p></div>
-    <span class="badge" title="Content-Security-Policy blocks all network egress">zero-egress · single file</span>
+    <div><h1 id="appname">Winnow</h1><p class="muted" style="margin-top:-6px">A decade of follows, winnowed — the people who matter, in circles you choose, and no one thrown to the wind. Your lists stay in this browser. A change is only ever sent to the platform it's for.</p></div>
+    <span class="badge" title="A Content-Security-Policy in this file stops this page from fetching or sending anything. Only the connector window can go online.">this page stays offline</span>
   </div>
 
   <div id="resumebox" class="panel" style="display:none"></div>
 
   <div class="panel">
-    <h2 style="margin-top:0">1 · Bring your list</h2>
-    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop export files here or press Enter to browse">
-      Drop files here — Instagram export <b>ZIP</b> or <b>JSON</b>, a <b>CSV</b>, or a <b>DOCX</b> — or click to browse.
-      <input id="fileinput" type="file" multiple class="visually-hidden" accept=".json,.csv,.zip,.docx,.txt">
+    <h2 style="margin-top:0">1 · Bring your people</h2>
+    <h3 style="margin-top:0">Connect an account</h3>
+    <div class="row">
+      <button data-connect="bluesky">Bluesky</button>
+      <button data-connect="mastodon">Mastodon</button>
+      <button data-connect="github">GitHub</button>
     </div>
-    <p class="muted small">Get your Instagram export at Settings → Accounts Center → Your information and permissions → Download your information (choose JSON). Winnow reads it locally; it never logs in anywhere.</p>
-    <h3>…or paste anything</h3>
-    <textarea id="pastebox" placeholder="one @handle or name per line — bullets, numbering, and commas are fine"></textarea>
+    <p class="muted small">Opens a second window that loads your lists. When you've finished swiping, that window makes the changes for you.</p>
+    <h3>Or load an export file</h3>
+    <p class="muted small">For Instagram, X, TikTok, LinkedIn, YouTube and Facebook. Winnow can't press the buttons there, so when you've finished swiping it takes you to each profile and keeps count.</p>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop export files here or press Enter to browse">
+      Drop files here, or click to browse. Export <b>ZIP</b>s work as they are; so do <b>JSON</b>, <b>CSV</b>, <b>JS</b>, <b>DOCX</b> and <b>TXT</b>.
+      <input id="fileinput" type="file" multiple class="visually-hidden" tabindex="-1" aria-hidden="true" accept=".json,.csv,.zip,.docx,.txt,.js">
+    </div>
+    <details class="small"><summary>Where do I get the file?</summary>
+      <ul>
+        <li><b>Instagram</b>: Settings → Accounts Center → Your information and permissions → Download your information. Choose JSON.</li>
+        <li><b>X</b>: Settings → Your account → Download an archive of your data. X leaves names out of it, so cards show an account number and a link.</li>
+        <li><b>TikTok</b>: Settings → Account → Download your data. Choose JSON.</li>
+        <li><b>LinkedIn</b>: Settings → Data privacy → Get a copy of your data → Connections.</li>
+        <li><b>Facebook</b>: Accounts Center → Download your information → Friends. Choose JSON.</li>
+        <li><b>YouTube</b>: takeout.google.com → YouTube → subscriptions.</li>
+        <li><b>Mastodon</b>, without connecting: Preferences → Import and export → Follows.</li>
+      </ul>
+    </details>
+    <h3>Or paste a list</h3>
+    <textarea id="pastebox" aria-label="Names to add" placeholder="one @handle or profile link per line — bullets, numbering, and commas are fine"></textarea>
     <div class="row" style="margin-top:8px">
+      <label>These are&nbsp;<select id="listrole"><option value="">a mix, or not sure</option><option value="following">people I follow</option><option value="followers">people who follow me</option></select></label>
+      <label>on&nbsp;<select id="listplat"></select></label>
       <button id="pastebtn">Add pasted list</button>
       <button id="demobtn" class="quiet">or try the demo (120 fictional people)</button>
     </div>
+    <p class="muted small">Those two choices also cover DOCX, TXT and plain CSV files.</p>
     <div id="importlog" class="filelist" aria-live="polite"></div>
   </div>
 
   <div class="panel">
-    <h2 style="margin-top:0">2 · Choose your setup</h2>
+    <h2 style="margin-top:0">2 · Choose how to sort</h2>
     <div class="row">
       <label>Mode&nbsp;
         <select id="modesel">
@@ -139,19 +168,20 @@ a{color:var(--accent)}
           <option value="professional">Professional networking</option>
         </select>
       </label>
-      <label>Tier preset&nbsp;<select id="presetsel"></select></label>
+      <label>Sort into&nbsp;<select id="presetsel"></select></label>
+      <label id="whowrap" style="display:none">Go through&nbsp;<select id="whosel"></select></label>
       <label title="First keep or set aside, then sort the keepers into tiers"><input type="checkbox" id="twopass"> Two-pass (rough sweep first)</label>
     </div>
     <div id="tierpreview" class="legend" aria-label="Tier preview"></div>
-    <p class="muted small">Tiers are yours to rename on the next screen. Setting someone aside keeps them on your list — nothing is ever deleted.</p>
+    <p class="muted small">You can rename these on the next screen. Swiping only sorts: nothing changes on any account until you've seen the full list and said so.</p>
     <div class="row">
-      <button id="startbtn" class="primary" disabled>Start triage →</button>
+      <button id="startbtn" class="primary" disabled>Start swiping →</button>
       <span id="startcount" class="tag"></span>
     </div>
   </div>
 
   <footer>
-    <b>Privacy, checkably:</b> open your browser's DevTools → Network tab. After this page loads, no request ever fires — a Content-Security-Policy in this file forbids it. The whole app is this one readable file. · MIT · <span id="verline"></span> · Patience pays 🦞
+    <b>Privacy, checkably:</b> open your browser's DevTools → Network tab. This page can't fetch or send anything: a Content-Security-Policy in the file forbids it. Connecting an account opens a second window (connect.html), and only that one can go online. Each is one readable file. · MIT · <span id="verline"></span> · Patience pays 🦞
   </footer>
 </section>
 
@@ -162,19 +192,20 @@ a{color:var(--accent)}
     <div class="row">
       <button id="undobtn" title="Undo (Z)">↶ Undo</button>
       <button id="skipbtn" title="Skip to end (S)">Skip ⤳</button>
-      <button id="renamebtn" class="quiet">Rename tiers</button>
+      <button id="sofarbtn">Results so far</button>
+      <button id="renamebtn" class="quiet">Rename piles</button>
     </div>
   </div>
   <div class="progress" aria-hidden="true"><div id="pbar"></div></div>
   <div class="statbar" id="statbar" role="status"></div>
   <div class="stage" id="stage">
-    <div class="hintlabel l" id="hint-l"></div>
-    <div class="hintlabel r" id="hint-r"></div>
-    <div class="hintlabel u" id="hint-u"></div>
-    <div class="hintlabel d" id="hint-d"></div>
+    <div class="hintlabel l" id="hint-l" aria-hidden="true"></div>
+    <div class="hintlabel r" id="hint-r" aria-hidden="true"></div>
+    <div class="hintlabel u" id="hint-u" aria-hidden="true"></div>
+    <div class="hintlabel d" id="hint-d" aria-hidden="true"></div>
   </div>
   <div class="legend" id="legend"></div>
-  <p class="muted small">Swipe or <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to sort · <span class="kbd">Space</span> or triple-tap = <span id="binhint">Set Aside</span> (kept, reviewable) ·<span class="kbd">Z</span> undo · <span class="kbd">S</span> skip</p>
+  <p class="muted small">Swipe, tap a pile, or <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to sort · <span class="kbd">Space</span> or triple-tap = <span id="binhint">Set Aside</span> · <span class="kbd">Z</span> undo · <span class="kbd">S</span> skip. Nothing changes on your account while you sort.</p>
 </section>
 
 <!-- ============ RESULTS ============ -->
@@ -182,12 +213,14 @@ a{color:var(--accent)}
   <div class="spread">
     <h1 id="reshead" style="font-size:24px">Winnowed.</h1>
     <div class="row">
+      <button id="morebtn" class="primary"></button>
       <button id="dlcsv">Download CSV</button>
       <button id="dljson">Download JSON</button>
       <button id="copyjson" class="quiet">Copy JSON</button>
     </div>
   </div>
   <div class="statbar" id="resstats"></div>
+  <div id="applybox"></div>
   <div id="rankintro" class="panel" style="border-left:6px solid var(--rust)"></div>
   <div id="tierlists"></div>
   <div class="panel" id="binpanel"></div>
@@ -204,6 +237,13 @@ a{color:var(--accent)}
       </div>
     </div>
   </div>
+</section>
+
+<!-- ============ GUIDED ============ -->
+<section id="screen-guided" class="screen" aria-labelledby="guidehead">
+  <h1 id="guidehead" style="font-size:22px"></h1>
+  <div class="progress" aria-hidden="true"><div id="guidebar"></div></div>
+  <div class="panel apply" id="guidecard"></div>
 </section>
 
 <!-- ============ REORDER ============ -->
@@ -267,7 +307,7 @@ a{color:var(--accent)}
 /* =================================================================== */
 /* ===CORE-START===  pure logic · no DOM · extracted & run by tests    */
 /* =================================================================== */
-const WINNOW_VERSION = "1.0.0-rc.2";
+const WINNOW_VERSION = "1.1.0-rc.1";
 
 /* ---------- utils ---------- */
 function mulberry32(seed){ let a = seed >>> 0; return function(){ a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -281,12 +321,70 @@ function csvEscape(v){
 }
 function safeHref(h){ h = String(h || "").trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(h) ? h : ""; }
 
+/* ---------- platforms ---------- */
+/* how: "connect" = connect.html makes the change for you; "guided" = only you can press the button there, so
+        Winnow opens each profile and keeps count.
+   steps = what to press. byName = shown by name instead of handle. own = the change is made there, not on their profile.
+   pair = one link between two people, so ending it ends both sides. */
+const PLATFORMS = {
+  bluesky:   { label: "Bluesky", how: "connect", can: ["unfollow", "follow"], hosts: ["bsky.app"], under: ["profile"], url: "https://bsky.app/profile/U" },
+  mastodon:  { label: "Mastodon", how: "connect", can: ["unfollow", "remove", "follow"] },
+  github:    { label: "GitHub", how: "connect", can: ["unfollow", "follow"], hosts: ["github.com"], url: "https://github.com/U" },
+  instagram: { label: "Instagram", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["instagram.com"], url: "https://www.instagram.com/U/", own: "https://www.instagram.com/",
+    steps: { unfollow: "Press Following, then Unfollow.", remove: "On your own profile, open Followers, paste the name into the search, and press Remove. Instagram's help page describes this for private accounts." } },
+  threads:   { label: "Threads", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["threads.com", "threads.net"], url: "https://www.threads.com/@U",
+    steps: { remove: "Press ⋯ at the top right, then Remove follower." } },
+  tiktok:    { label: "TikTok", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["tiktok.com"], url: "https://www.tiktok.com/@U",
+    steps: { remove: "Use the phone app: on their profile, press Share at the top, then Remove this follower." } },
+  x:         { label: "X", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["x.com", "twitter.com"], url: "https://x.com/U",
+    steps: { remove: "On the website, press ⋯, then Remove this follower." } },
+  linkedin:  { label: "LinkedIn", how: "guided", can: ["unfollow"], pair: true, byName: true, hosts: ["linkedin.com"], under: ["in"], url: "https://www.linkedin.com/in/U/",
+    verbs: { unfollow: "Remove connection" }, steps: { unfollow: "Press More, then Remove connection. They aren't told, but recommendations and endorsements between you go too, and don't come back." } },
+  youtube:   { label: "YouTube", how: "guided", can: ["unfollow"], byName: true, hosts: ["youtube.com"], under: ["channel", "c", "user"], url: "https://www.youtube.com/@U",
+    verbs: { unfollow: "Unsubscribe" }, steps: { unfollow: "Press Subscribed, then Unsubscribe." } },
+  facebook:  { label: "Facebook", how: "guided", can: ["unfollow", "follow"], pair: true, byName: true, hosts: ["facebook.com"], url: "https://www.facebook.com/U",
+    verbs: { unfollow: "Unfollow or unfriend" }, steps: { unfollow: "Use the Friends or Following button on their profile." } },
+  reddit:    { label: "Reddit", how: "guided", can: ["unfollow", "follow"], hosts: ["reddit.com"], under: ["user", "u"], url: "https://www.reddit.com/user/U" },
+  twitch:    { label: "Twitch", how: "guided", can: ["unfollow", "follow"], hosts: ["twitch.tv"], url: "https://www.twitch.tv/U" }
+};
+const KINDS = ["unfollow", "remove", "follow"];
+function verbOf(p, kind){ return ((PLATFORMS[p] || {}).verbs || {})[kind] || { unfollow: "Unfollow", remove: "Remove follower", follow: "Follow back" }[kind]; }
+function stepsFor(p, kind){ return ((PLATFORMS[p] || {}).steps || {})[kind] || { unfollow: "Press Following to unfollow.", remove: "Look for Remove follower on their profile.", follow: "Press Follow." }[kind]; }
+function profileUrl(p, u){
+  if (p === "mastodon"){ const m = /^([^@\s]+)@([^@\s\/]+)$/.exec(u); return m ? "https://" + m[2] + "/@" + m[1] : ""; }
+  return PLATFORMS[p] ? PLATFORMS[p].url.replace("U", () => encodeURIComponent(u)) : "";
+}
+/* a pasted profile link → which platform, and who */
+function profileFromUrl(link){
+  let u; try { u = new URL(/^https?:\/\//i.test(link) ? link : "https://" + link); } catch (e){ return null; }
+  const host = u.hostname.replace(/^(www|m|mobile|old)\./, ""), seg = u.pathname.split("/").filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch (e){ return s; } });
+  const first = seg[0] || "", tagged = /^@[^@\s]+$/.test(first) ? first.slice(1) : "";
+  const p = Object.keys(PLATFORMS).find((k) => (PLATFORMS[k].hosts || []).includes(host) || (k === "linkedin" && host.endsWith(".linkedin.com")));
+  if (!p) return tagged ? { platform: "mastodon", username: tagged + "@" + host } : null;
+  const under = PLATFORMS[p].under, name = tagged || (!under ? first : under.includes(first) ? seg[1] || "" : "");
+  return name && !/\s/.test(name) ? { platform: p, username: name } : null;
+}
+
 /* ---------- entry model ---------- */
+/* a bare id is Instagram or "nobody said". Every other id starts with its platform, so two people who share a handle stay two. */
 function makeEntry(username, opts){
   opts = opts || {};
-  const uname = String(username || "").trim().normalize("NFC");
-  return { id: (opts.id || uname.toLowerCase()), username: uname, displayName: opts.displayName || "",
-           href: safeHref(opts.href), ts: opts.ts || null, sources: opts.sources ? opts.sources.slice() : [] };
+  const uname = String(username || "").trim().normalize("NFC"), p = PLATFORMS[opts.platform] ? opts.platform : "";
+  return { id: opts.id || (p && p !== "instagram" ? p + ":" : "") + uname.toLowerCase(), username: uname, displayName: opts.displayName || "",
+           href: safeHref(opts.href), ts: opts.ts || null, sources: opts.sources ? opts.sources.slice() : [],
+           platform: p, rid: opts.rid || "", note: opts.note || "", last: opts.last || "" };   // rid = the platform's own id; last = last posted
+}
+/* a long handle wraps after its dots and dashes, not in the middle of a word */
+function wrapPoints(name){ return String(name).match(/[^._@-]*[._@-]?/g).filter(Boolean); }
+/* how to write someone down: some platforms go by name, and X's archive only gives a number */
+function nameOf(e){
+  if (e.platform === "x" && /^\d+$/.test(e.username)) return "X account " + e.username;
+  return (PLATFORMS[e.platform] || {}).byName && e.displayName ? e.displayName : "@" + e.username.replace(/^@/, "");
+}
+/* say which platform a list with no platform came from */
+function withPlatform(entries, p){
+  if (!PLATFORMS[p]) return entries;
+  return entries.map((e) => e.platform ? e : makeEntry(p === "bluesky" && !/[.:]/.test(e.username) ? e.username + ".bsky.social" : e.username, Object.assign({}, e, { id: "", platform: p })));
 }
 /* merge entries from many imports; overlap = appears in followers AND following */
 function mergeEntries(lists){
@@ -294,11 +392,9 @@ function mergeEntries(lists){
   for (const { entries, roles } of lists){
     for (const e of entries){
       const key = e.id;
-      if (!map.has(key)) map.set(key, makeEntry(e.username, { id: key, displayName: e.displayName, href: e.href, ts: e.ts, sources: [] }));
+      if (!map.has(key)) map.set(key, makeEntry(e.username, Object.assign({}, e, { sources: [] })));
       const m = map.get(key);
-      if (e.displayName && !m.displayName) m.displayName = e.displayName;
-      if (e.href && !m.href) m.href = e.href;
-      if (e.ts && !m.ts) m.ts = e.ts;
+      for (const k of ["displayName", "href", "ts", "platform", "rid", "note", "last"]) if (e[k] && !m[k]) m[k] = e[k];
       for (const r of e.sources.concat(roles || [])) if (r !== "list" && !m.sources.includes(r)) m.sources.push(r);
     }
   }
@@ -322,8 +418,9 @@ function parsePaste(text){
     s = s.replace(/^[-•·*\u2022]+\s*/, "").replace(/^\d+[.)]\s*/, "").replace(/[,;]+$/, "").trim();
     // "Display Name (@handle)" pattern
     const paren = s.match(/\(@([^\s()]+)\)/);
-    let uname = "", dname = "";
-    if (paren){ uname = paren[1]; dname = s.slice(0, paren.index).trim(); }
+    let uname = "", dname = "", link = null;
+    if (/^(https?:\/\/)?[\w-]+(\.[\w-]+)+\/\S+$/i.test(s) && (link = profileFromUrl(s))) uname = link.username;
+    else if (paren){ uname = paren[1]; dname = s.slice(0, paren.index).trim(); }
     else {
       const toks = s.split(/\s+/);
       if (toks.length === 1){ uname = toks[0].replace(/^@/, ""); }
@@ -332,10 +429,10 @@ function parsePaste(text){
     }
     if (!uname){ errors.push({ line: i + 1, reason: "no usable handle", raw }); continue; }
     if (/\s/.test(uname)){ errors.push({ line: i + 1, reason: "handle contains spaces", raw }); continue; }
-    const key = uname.toLowerCase();
-    if (seen.has(key)){ errors.push({ line: i + 1, reason: "duplicate (kept first)", raw }); continue; }
-    seen.add(key);
-    entries.push(makeEntry(uname, { displayName: dname }));
+    const e = makeEntry(uname, { displayName: dname, platform: link ? link.platform : "", href: link ? (/^http/i.test(s) ? s : "https://" + s) : "" });
+    if (seen.has(e.id)){ errors.push({ line: i + 1, reason: "duplicate (kept first)", raw }); continue; }
+    seen.add(e.id);
+    entries.push(e);
   }
   return { entries, errors, total: nonEmpty };
 }
@@ -370,6 +467,8 @@ function parseCSV(text){
   let uCol = find("username", "handle", "user", "user name", "account", "screen_name");
   let dCol = find("display name", "displayname", "full name", "name", "display_name", "full_name");
   let hCol = find("href", "url", "link", "profile", "profile url", "profile_url");
+  const masto = find("account address"), pCol = find("platform"), sCol = find("source");   // Mastodon's follows file; Winnow's own CSV
+  if (masto >= 0) uCol = masto;
   let start = 1;
   if (uCol < 0){ uCol = 0; start = 0; if (dCol === 0) dCol = -1; if (hCol === 0) hCol = -1; } // headerless: first col = username
   for (let r = start; r < rows.length; r++){
@@ -380,11 +479,12 @@ function parseCSV(text){
       // whole cell looks like a display name; still keep it as username? refuse — report.
       errors.push({ line: r + 1, reason: "username contains spaces (mark a 'username' header?)" }); continue;
     }
-    const key = uname.toLowerCase();
-    if (seen.has(key)){ errors.push({ line: r + 1, reason: "duplicate (kept first)" }); continue; }
-    seen.add(key);
-    entries.push(makeEntry(uname, { displayName: dCol >= 0 ? String(cells[dCol] || "").trim() : "",
-                                    href: hCol >= 0 ? String(cells[hCol] || "").trim() : "" }));
+    const cell = (i) => i >= 0 ? String(cells[i] || "").trim() : "";
+    const e = makeEntry(uname, { displayName: cell(dCol), href: cell(hCol), platform: masto >= 0 ? "mastodon" : cell(pCol).toLowerCase(),
+      sources: masto >= 0 ? ["following"] : cell(sCol).split("+").filter((x) => x === "followers" || x === "following") });
+    if (seen.has(e.id)){ errors.push({ line: r + 1, reason: "duplicate (kept first)" }); continue; }
+    seen.add(e.id);
+    entries.push(e);
   }
   return { entries, errors, total: rows.length - start };
 }
@@ -392,7 +492,6 @@ function parseCSV(text){
 /* ---------- Instagram JSON (FR-1) with structure-seeking detector (FR-4) ---------- */
 /* newer exports leave "value" out and put the username in "title", or only in the link */
 function handleFromHref(h){ const m = /instagram\.com\/(?:_u\/)?([A-Za-z0-9._]+)/i.exec(String(h || "")); return m ? m[1] : ""; }
-function isRelationshipFile(name){ return /(^|\/)(followers|following)(_\d+)?\.json$/i.test(String(name || "")); }
 function igCollect(node, found, depth){
   if (depth > 8 || node == null) return;
   if (Array.isArray(node)){
@@ -434,7 +533,7 @@ function parseInstagramJSON(text, roleHint){
         const key = uname.toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
-        entries.push(makeEntry(uname, { href: sld.href || "", ts: sld.timestamp || null,
+        entries.push(makeEntry(uname, { platform: "instagram", href: sld.href || "", ts: sld.timestamp || null,
           displayName: title !== uname ? title : "" }));
       }
     }
@@ -447,6 +546,86 @@ function roleFromFilename(name){
   if (/follower/.test(n)) return "followers";
   if (/following/.test(n)) return "following";
   return "";
+}
+
+/* ---------- other platforms' export files ---------- */
+/* the files worth opening inside an export ZIP */
+const EXPORT_FILE = /(^|\/)((followers|following)(_\d+)?\.json|(follower|following)(-part\d+)?\.js|user_data[^\/]*\.json|connections\.csv|following_accounts\.csv|subscriptions\.csv|(your_)?friends\.json)$/i;
+function readInto(platform, rows, toEntry){
+  const out = { entries: [], errors: [], total: rows.length, role: "", platform }, seen = new Map();
+  rows.forEach((r, i) => {
+    const e = toEntry(r), old = e && seen.get(e.id);
+    if (!e || !e.username) out.errors.push({ line: i + 1, reason: "no name or account in this row" });
+    else if (old) old.sources = Array.from(new Set(old.sources.concat(e.sources)));      // on both lists
+    else { seen.set(e.id, e); out.entries.push(e); }
+  });
+  return out;
+}
+const unreadable = (platform, reason) => ({ entries: [], errors: [{ line: 0, reason }], total: 0, role: "", platform });
+/* X: "window.YTD.following.part0 = [...]". It's data dressed as a script, so cut the script part off and never run it. */
+function parseXArchive(text){
+  let d; try { d = JSON.parse(text.slice(text.indexOf("["))); } catch (e){ return unreadable("x", "this doesn't look like X's follower.js or following.js"); }
+  return readInto("x", d, (it) => {
+    const w = it && (it.follower || it.following);
+    return w && /^\d+$/.test(w.accountId) ? makeEntry(w.accountId, { platform: "x", rid: w.accountId, href: w.userLink, sources: [it.follower ? "followers" : "following"] }) : null;
+  });
+}
+/* TikTok: the lists move around between versions, so look for them by name */
+function parseTikTok(text){
+  let d; try { d = JSON.parse(text); } catch (e){ return unreadable("tiktok", "not valid JSON: " + e.message); }
+  const rows = [];
+  (function walk(n, key, depth){
+    if (!n || typeof n !== "object" || depth > 9) return;
+    if (!Array.isArray(n)){ for (const k of Object.keys(n)) walk(n[k], k, depth + 1); return; }
+    const role = /^fanslist$/i.test(key) ? "followers" : /^following$/i.test(key) ? "following" : "";
+    if (role) for (const it of n) rows.push([it, role]);
+  })(d, "", 0);
+  if (!rows.length) return unreadable("tiktok", "no follower or following list in this TikTok file");
+  return readInto("tiktok", rows, ([it, role]) => { const u = it && (it.UserName || it.username); return u ? makeEntry(u, { platform: "tiktok", ts: Date.parse(it.Date || it.date) / 1000 || null, sources: [role] }) : null; });
+}
+/* Meta writes accented letters as raw bytes: "JosÃ©" → "José" */
+function fixMeta(s){
+  s = String(s || ""); if (!/[\u0080-\u00ff]/.test(s) || /[^\u0000-\u00ff]/.test(s)) return s;
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(s, (c) => c.charCodeAt(0))); } catch (e){ return s; }
+}
+function parseFacebook(text){
+  let d; try { d = JSON.parse(text); } catch (e){ return unreadable("facebook", "not valid JSON: " + e.message); }
+  return readInto("facebook", d.friends_v2 || d.friends || [], (f) => {
+    const n = fixMeta(f && f.name).trim();
+    return n ? makeEntry(n, { platform: "facebook", displayName: n, ts: f.timestamp || null, sources: ["followers", "following"], href: "https://www.facebook.com/search/people/?q=" + encodeURIComponent(n) }) : null;
+  });
+}
+/* LinkedIn puts a few lines of notes above the real header */
+function parseLinkedIn(rows, head){
+  const col = (n) => rows[head].findIndex((c) => c.trim().toLowerCase() === n), get = (r, n) => String(r[col(n)] || "").trim();
+  return readInto("linkedin", rows.slice(head + 1), (r) => {
+    const link = profileFromUrl(get(r, "url")), n = (get(r, "first name") + " " + get(r, "last name")).trim();
+    return link && n ? makeEntry(link.username, { platform: "linkedin", displayName: n, href: get(r, "url"), note: [get(r, "position"), get(r, "company")].filter(Boolean).join(", "), sources: ["followers", "following"] }) : null;
+  });
+}
+/* work out what an export file is from its name and contents, then read it */
+function parseExport(name, text){
+  const file = String(name || "").replace(/\\/g, "/").split("/").pop().toLowerCase();
+  if (file.endsWith(".js")) return parseXArchive(text);
+  if (file.endsWith(".csv")){
+    const rows = csvRows(text).filter((r) => r.some((c) => c.trim())), has = (r, n) => r.some((c) => c.trim().toLowerCase() === n);
+    const head = rows.slice(0, 12).findIndex((r) => has(r, "first name") && has(r, "url"));
+    if (head >= 0) return parseLinkedIn(rows, head);
+    const yt = (r) => (r || []).findIndex((c) => /youtube\.com\/channel\//i.test(c)), at = yt(rows[1]);   // the header is translated, the links aren't
+    if (at >= 0) return readInto("youtube", rows.slice(1), (r) => { const link = profileFromUrl(String(r[at] || "").trim()); return link ? makeEntry(link.username, { platform: "youtube", displayName: String(r[at + 1] || "").trim(), href: r[at], sources: ["following"] }) : null; });
+    return parseCSV(text);
+  }
+  if (/^user_data/.test(file) || /"FansList"/.test(text)) return parseTikTok(text);
+  if (/"friends_v2"/.test(text)) return parseFacebook(text);
+  return Object.assign(parseInstagramJSON(text, roleFromFilename(name)), { platform: "instagram" });
+}
+/* lists sent by the connector window get checked field by field, like any file */
+function peopleFromConnector(d){
+  const P = d && PLATFORMS[d.platform], str = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
+  if (!P || P.how !== "connect" || !d.account || !str(d.account.id) || !str(d.account.handle)) return null;
+  const read = (list, role) => (Array.isArray(list) ? list : []).filter((p) => p && /^\S+$/.test(str(p.username, 260))).map((p) => makeEntry(str(p.username, 260), {
+    platform: d.platform, rid: str(p.rid, 300), displayName: str(p.name, 100), note: str(p.bio, 200), last: /^\d{4}-\d\d-\d\d$/.test(p.last) ? p.last : "", href: str(p.href, 500), sources: [role] }));
+  return { platform: d.platform, account: { id: str(d.account.id, 300), handle: str(d.account.handle, 260) }, partial: !!d.partial, entries: read(d.following, "following").concat(read(d.followers, "followers")) };
 }
 
 /* ---------- ZIP reader (FR-15) — minimal, zero-dep, evergreen browsers ---------- */
@@ -475,7 +654,7 @@ function zipEntries(buf){
     const elen = dv.getUint16(off + 30, true);
     const clen = dv.getUint16(off + 32, true);
     const lho = dv.getUint32(off + 42, true);
-    const name = td.decode(new Uint8Array(buf, off + 46, nlen));
+    const name = td.decode(new Uint8Array(buf, off + 46, nlen)).replace(/\\/g, "/");      // some Windows tools write backslashes
     entries.push({ name, method, csize, usize, lho });
     off += 46 + nlen + elen + clen;
   }
@@ -549,9 +728,11 @@ function makeFixture(seed, n){
 
 /* ---------- tier presets ---------- */
 const PRESETS = {
-  dunbar:      { label: "Dunbar-legible (default)", mode: "personal",
+  quick:       { label: "Quick sweep — keep or let go", layout: "swipe",
+    tiers: [ { key: "t1", name: "Keep" }, { key: "t2", name: "Follow back" }, { key: "t3", name: "Not sure" } ], binName: "Let go" },
+  dunbar:      { label: "Circles — Dunbar-legible", mode: "personal",
     tiers: [ { key: "t1", name: "Inner Circle" }, { key: "t2", name: "Close" }, { key: "t3", name: "Active" }, { key: "t4", name: "Acquaintances" } ], binName: "Set Aside" },
-  max:         { label: "Personal — Family / Friends", mode: "personal",
+  max:         { label: "Circles — Family / Friends", mode: "personal",
     tiers: [ { key: "t1", name: "Family" }, { key: "t2", name: "Greatest Friends" }, { key: "t3", name: "Genuine Buddies" }, { key: "t4", name: "Circumstantial" } ], binName: "Set Aside" },
   professional:{ label: "Professional networking", mode: "professional",
     tiers: [ { key: "t1", name: "Strategic" }, { key: "t2", name: "Active" }, { key: "t3", name: "Bridging-Dormant" }, { key: "t4", name: "Aspirational" } ], binName: "Not Relevant" }
@@ -581,6 +762,11 @@ class SessionEngine {
     this.decisions = 0;
     this.firstDecisionAt = null;
     this.lastDecisionAt = null;
+    this.layout = "circles";      // 'circles' = a circle per direction | 'swipe' = right keeps, left lets go
+    this.applied = {};            // id -> {unfollow|remove|follow|gone: when} — what has really changed on the account
+    this.accounts = {};           // platform -> {id, handle} the lists were loaded from
+    this.platform = "";           // where people are when their list didn't say
+    this.demo = false;            // made-up people: never offer to change a real account
   }
   init(entries, opts){
     this.reset();
@@ -588,6 +774,7 @@ class SessionEngine {
     this.mode = opts.mode || "personal";
     if (opts.tiers) this.tiers = JSON.parse(JSON.stringify(opts.tiers));
     if (opts.binName) this.binName = opts.binName;
+    this.layout = opts.layout || "circles"; this.accounts = opts.accounts || {}; this.platform = opts.platform || ""; this.demo = !!opts.demo;
     this.twoPass = !!opts.twoPass;
     this.phase = this.twoPass ? "binary" : "full";
     this.entries = entries.slice();
@@ -671,6 +858,12 @@ class SessionEngine {
     this.undoStack.push({ kind: "restore", id });
     return true;
   }
+  /* go through a whole pile again */
+  requeue(tierKey){
+    const ids = this.tierMembers(tierKey);
+    for (const id of ids){ delete this.assignments[id]; this.queue.push(id); }
+    this.undoStack = []; return ids.length;
+  }
   tierMembers(tierKey){
     const ids = Object.keys(this.assignments).filter(id => this.assignments[id] === tierKey);
     // stable original order
@@ -716,7 +909,8 @@ class SessionEngine {
       assignments: this.assignments, rankings: this.rankings, cadence: this.cadence,
       twoPass: this.twoPass, phase: this.phase, keepPool: this.keepPool,
       startedAt: this.startedAt, decisions: this.decisions,
-      firstDecisionAt: this.firstDecisionAt, lastDecisionAt: this.lastDecisionAt
+      firstDecisionAt: this.firstDecisionAt, lastDecisionAt: this.lastDecisionAt,
+      layout: this.layout, applied: this.applied, accounts: this.accounts, platform: this.platform, demo: this.demo
     };
   }
   static restore(data){
@@ -740,8 +934,51 @@ class SessionEngine {
     s.decisions = data.decisions || 0;
     s.firstDecisionAt = data.firstDecisionAt || null;
     s.lastDecisionAt = data.lastDecisionAt || null;
+    s.layout = data.layout || "circles"; s.applied = data.applied || {}; s.accounts = data.accounts || {}; s.platform = data.platform || ""; s.demo = !!data.demo;
     return s;
   }
+}
+
+/* ---------- the plan: what has to change so the account matches the piles (ADR-004) ---------- */
+function platformOf(s, e){ return e.platform || s.platform || ""; }
+/* where things stand now: what the lists said, plus what has been applied since */
+function relationOf(s, e){
+  const a = s.applied[e.id] || {};
+  let iFollow = e.sources.includes("following"), followsMe = e.sources.includes("followers");
+  const known = iFollow || followsMe;
+  if (a.unfollow) iFollow = false;
+  if (a.follow) iFollow = true;
+  if (a.remove) followsMe = false;
+  return { iFollow, followsMe, known, a };
+}
+/* { platform: { unfollow: [...], remove: [...], follow: [...], cant: n } }. Only a list: nothing here can change an account. */
+function buildPlan(s){
+  const plans = {};
+  for (const e of s.entries){
+    const pile = s.assignments[e.id], { iFollow, followsMe, known, a } = relationOf(s, e);
+    if (!pile || a.gone) continue;
+    const p = platformOf(s, e), P = PLATFORMS[p], kinds = [];
+    if (pile === "bin"){
+      if (iFollow || (!known && !a.unfollow)) kinds.push("unfollow");
+      if (followsMe && !(P && P.pair)) kinds.push("remove");
+    } else if (!iFollow && (a.unfollow || (s.layout === "swipe" ? pile === "t2" : followsMe))) kinds.push("follow");
+    for (const kind of kinds){
+      const g = plans[p] || (plans[p] = { unfollow: [], remove: [], follow: [], cant: 0 });
+      if (P && !P.can.includes(kind)){ if (kind === "remove") g.cant++; continue; }
+      g[kind].push({ key: kind + ":" + e.id, id: e.id, kind, platform: p, username: e.username, rid: e.rid, name: e.displayName, href: e.href || profileUrl(p, e.username) });
+    }
+  }
+  return plans;
+}
+function recordApplied(s, id, what, when){
+  const a = s.applied[id] || (s.applied[id] = {});
+  if (what === "follow") delete a.unfollow;
+  if (what === "unfollow") delete a.follow;
+  a[what] = when || Date.now();
+}
+function forgetApplied(s, id, what){
+  const a = s.applied[id]; if (!a) return;
+  delete a[what]; if (!Object.keys(a).length) delete s.applied[id];
 }
 
 /* ---------- ranking mathematics (Section 7.2) ---------- */
@@ -856,12 +1093,12 @@ function rankMethodsFor(n){
 /* ---------- exports (FR-10, FR-18, FR-25) ---------- */
 function exportCSV(session){
   const prof = session.mode === "professional";
-  const head = ["username", "display_name", "profile_url", "tier", "rank", "overlap", "source"];
+  const head = ["username", "display_name", "profile_url", "tier", "rank", "overlap", "source", "platform"];
   if (prof) head.splice(5, 0, "cadence");
   const rows = [head.join(",")];
   const emit = (e, tierName, rank, cad) => {
     const cells = [e.username, e.displayName, e.href, tierName, rank == null ? "" : rank,
-                   overlapOf(e), e.sources.join("+") || "list"];
+                   overlapOf(e), e.sources.join("+") || "list", platformOf(session, e)];
     if (prof) cells.splice(5, 0, cad || "");
     rows.push(cells.map(csvEscape).join(","));
   };
@@ -877,24 +1114,22 @@ function exportCSV(session){
   return rows.join("\r\n");
 }
 function exportJSON(session){
+  const record = (id, rank) => {
+    const e = session.byId.get(id);
+    return { username: e.username, displayName: e.displayName, href: e.href, overlap: overlapOf(e), rank,
+             platform: e.platform || undefined, rid: e.rid || undefined, note: e.note || undefined, applied: session.applied[id] };
+  };
   const out = {
     app: "winnow", format: 1, appVersion: WINNOW_VERSION, exportedAt: new Date().toISOString(),
-    mode: session.mode,
+    mode: session.mode, layout: session.layout, platform: session.platform || undefined, accounts: session.accounts, demo: session.demo || undefined,
     tiers: session.tiers.map(t => ({
       key: t.key, name: t.name,
       cadence: session.mode === "professional" ? (session.cadence[t.key] || "") : undefined,
       ranked: !!session.rankings[t.key],
       rankMethod: session.rankings[t.key] ? session.rankings[t.key].method : undefined,
-      entries: session.tierMembers(t.key).map(id => {
-        const e = session.byId.get(id);
-        return { username: e.username, displayName: e.displayName, href: e.href,
-                 overlap: overlapOf(e), rank: session.rankOf(t.key, id) };
-      })
+      entries: session.tierMembers(t.key).map(id => record(id, session.rankOf(t.key, id)))
     })),
-    bin: { name: session.binName, entries: session.tierMembers("bin").map(id => {
-      const e = session.byId.get(id);
-      return { username: e.username, displayName: e.displayName, href: e.href, overlap: overlapOf(e), rank: null };
-    }) }
+    bin: { name: session.binName, entries: session.tierMembers("bin").map(id => record(id, null)) }
   };
   return JSON.stringify(out, null, 2);
 }
@@ -906,12 +1141,15 @@ function importWinnowJSON(text){
   s.mode = d.mode || "personal";
   s.tiers = d.tiers.map(t => ({ key: t.key, name: t.name }));
   s.binName = (d.bin && d.bin.name) || "Set Aside";
+  s.layout = d.layout === "swipe" ? "swipe" : "circles"; s.demo = !!d.demo; s.platform = PLATFORMS[d.platform] ? d.platform : "";
+  for (const [k, a] of Object.entries(d.accounts || {})) if (PLATFORMS[k] && a && a.id && a.handle) s.accounts[k] = { id: String(a.id), handle: String(a.handle) };
   const entries = [];
-  const add = (rec, roles) => {
-    const e = makeEntry(rec.username, { displayName: rec.displayName, href: rec.href,
+  const add = (rec) => {
+    const e = makeEntry(rec.username, { displayName: rec.displayName, href: rec.href, platform: rec.platform, rid: rec.rid, note: rec.note,
       sources: rec.overlap === "mutual" ? ["followers", "following"]
              : rec.overlap === "follows you" ? ["followers"]
              : rec.overlap === "you follow" ? ["following"] : ["list"] });
+    for (const k of KINDS.concat("gone")) if (rec.applied && rec.applied[k] > 0) recordApplied(s, e.id, k, rec.applied[k]);
     entries.push(e); return e;
   };
   for (const t of d.tiers){
@@ -952,6 +1190,7 @@ const el = (tag, attrs, ...kids) => {
   for (const k of kids){ if (k == null) continue; n.append(k.nodeType ? k : document.createTextNode(k)); }
   return n;
 };
+const soft = (name) => wrapPoints(name).flatMap((x) => [x, el("wbr")]);
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function announce(msg){ const l = $("#live"); l.textContent = ""; setTimeout(() => { l.textContent = msg; }, 30); }
 let toastTimer = null;
@@ -1031,8 +1270,8 @@ function uiFlagGet(k){ try { return localStorage.getItem("wnui:" + k); } catch (
 function uiFlagSet(k, v){ try { localStorage.setItem("wnui:" + k, v); } catch (e){} }
 
 /* ---------- app state ---------- */
-const S = new SessionEngine();
-let imported = [];              // [{entries, roles, label}]
+let S = new SessionEngine();
+let imported = [];              // [{entries, roles, label, platform?, account?, demo?}]
 let saveConsent = false;
 let dirty = false;
 let consentAskedThisSession = false;
@@ -1048,6 +1287,8 @@ async function startSaving(){
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e){}   // ask the browser not to clear it
   await persistNow();
 }
+/* the date of a different saved session that saving now would replace */
+async function savedBefore(){ const d = await store.get(saveKey()); return d && d.startedAt !== S.startedAt && d.decisions ? new Date(d.lastDecisionAt || d.startedAt).toLocaleDateString() : ""; }
 let persistPending = false;
 function persistThrottled(){
   if (!saveConsent || persistPending) return;
@@ -1060,22 +1301,29 @@ window.addEventListener("beforeunload", (e) => {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") persistNow(); });
 
 /* ---------- landing: presets & preview ---------- */
+const DIRS = ["l", "u", "r", "d"];       // left, up, right, down
 const TIER_COLORS = ["var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)"];
 function fillPresets(){
   const mode = $("#modesel").value;
   const sel = $("#presetsel"); sel.innerHTML = "";
   for (const [k, p] of Object.entries(PRESETS)){
-    if (p.mode !== mode) continue;
-    sel.append(el("option", { value: k }, p.label));
+    if (p.mode && p.mode !== mode) continue;
+    sel.append(el("option", { value: k, selected: k === mode ? "" : null }, p.label));
   }
   renderTierPreview();
 }
-function currentPreset(){ return PRESETS[$("#presetsel").value] || PRESETS.dunbar; }
+function currentPreset(){ return PRESETS[$("#presetsel").value] || PRESETS.quick; }
+const ARROW = { l: "←", u: "↑", r: "→", d: "↓" };
+function dirsOf(tiers, binName, layout){
+  const t = (i) => tiers[i] ? { key: tiers[i].key, name: tiers[i].name, color: TIER_COLORS[i] } : null, bin = { key: "bin", name: binName, color: "var(--bin)" };
+  return layout === "swipe" ? { l: bin, u: t(1), r: t(0), d: t(2) } : { l: t(0), u: t(1), r: t(2), d: t(3) };
+}
 function renderTierPreview(){
-  const p = currentPreset();
+  const p = currentPreset(), dirs = dirsOf(p.tiers, p.binName, p.layout), swipe = p.layout === "swipe";
   const box = $("#tierpreview"); box.innerHTML = "";
-  p.tiers.forEach((t, i) => box.append(el("div", { class: "cell", style: "border-left-color:" + TIER_COLORS[i] }, t.name)));
-  box.append(el("div", { class: "cell", style: "border-left-color:var(--bin)" }, p.binName + " (kept)"));
+  for (const d of DIRS) box.append(el("div", { class: "cell", style: "border-left-color:" + dirs[d].color }, ARROW[d] + " " + dirs[d].name));
+  if (!swipe) box.append(el("div", { class: "cell", style: "border-left-color:var(--bin)" }, "Space " + p.binName));
+  $("#twopass").disabled = swipe; if (swipe) $("#twopass").checked = false;     // the quick sweep already is the rough one
 }
 $("#modesel").addEventListener("change", () => { fillPresets(); checkResume(); });
 $("#presetsel").addEventListener("change", renderTierPreview);
@@ -1084,14 +1332,26 @@ $("#presetsel").addEventListener("change", renderTierPreview);
 function logImport(html, cls){
   $("#importlog").append(el("div", { class: cls || "" }, html));
 }
+const people = (n) => n.toLocaleString() + (n === 1 ? " person" : " people");
+const GROUPS = { "": "everyone", "you follow": "people who don't follow me back", "follows you": "followers I don't follow back", "mutual": "people who follow each other" };
+function whoToSort(){ const all = mergeEntries(imported).entries, g = $("#whosel").value; return g ? all.filter((e) => overlapOf(e) === g) : all; }
 function refreshStartState(){
-  const merged = mergeEntries(imported);
-  const n = merged.entries.length;
+  const all = mergeEntries(imported).entries, sel = $("#whosel"), was = sel.value; sel.innerHTML = "";
+  const both = ["followers", "following"].every((r) => all.some((e) => e.sources.includes(r)));   // one list alone can't say who follows back
+  for (const [k, t] of Object.entries(GROUPS)){
+    const n = k ? all.filter((e) => overlapOf(e) === k).length : all.length;
+    if (!k || (both && n)) sel.append(el("option", { value: k, selected: k === was ? "" : null }, t + " (" + n.toLocaleString() + ")"));
+  }
+  $("#whowrap").style.display = both ? "" : "none";
+  const n = whoToSort().length;
   $("#startbtn").disabled = n === 0;
-  $("#startcount").textContent = n ? n + " unique people ready" : "";
+  $("#startcount").textContent = n ? people(n) + " ready" : "";
 }
+$("#whosel").addEventListener("change", refreshStartState);
+for (const [k, P] of [["", { label: "I'll say later" }], ...Object.entries(PLATFORMS)]) $("#listplat").append(el("option", { value: k }, P.label));
 function addParsed(res, roles, label){
   if (res.entries.length){
+    imported = imported.filter((x) => !x.demo);
     imported.push({ entries: res.entries, roles, label });
     const roleTxt = roles.length ? " as " + roles.join("+") : "";
     logImport("✓ " + label + " — " + res.entries.length + " entries" + roleTxt +
@@ -1105,59 +1365,33 @@ function addParsed(res, roles, label){
   if (res.errors.length > 8) logImport("   …and " + (res.errors.length - 8) + " more (nothing was silently dropped)", "err small");
   refreshStartState();
 }
+/* a list that doesn't say where it's from or which way round it is: use the two choices under the paste box */
+function addPlain(res, label){ res.entries = withPlatform(res.entries, $("#listplat").value); addParsed(res, [$("#listrole").value].filter(Boolean), label); }
 async function handleFile(file){
-  const name = file.name || "file";
-  const lower = name.toLowerCase();
+  const name = file.name || "file", lower = name.toLowerCase(), read = (d) => new TextDecoder().decode(d);
   try {
-    if (lower.endsWith(".zip")){
-      if (!zipHasSupport()){ logImport("✗ " + name + " — this browser can't unzip locally; extract the ZIP and drop the JSON files instead.", "err"); return; }
-      const buf = await file.arrayBuffer();
-      const ents = zipEntries(buf);
-      let hits = 0;
-      for (const en of ents){
-        const base = en.name.toLowerCase();
-        if (isRelationshipFile(base)){
-          hits++;
-          const data = await zipExtract(buf, en);
-          const text = new TextDecoder().decode(data);
-          const role = roleFromFilename(en.name);
-          const res = parseInstagramJSON(text, role);
-          addParsed(res, res.role ? [res.role] : [], name + " → " + en.name.split("/").pop());
-        }
+    if (/\.(zip|docx)$/.test(lower)){
+      if (!zipHasSupport()){ logImport("✗ " + name + " — this browser can't unzip here. Unzip it yourself and drop the files, or paste the text.", "err"); return; }
+      const buf = await file.arrayBuffer(), ents = zipEntries(buf);
+      if (lower.endsWith(".docx")){
+        const doc = ents.find(e => e.name === "word/document.xml");
+        if (!doc){ logImport("✗ " + name + " — no word/document.xml found", "err"); return; }
+        addPlain(parsePaste(docxTextFromXml(read(await zipExtract(buf, doc)))), name + " (text)"); return;
       }
-      if (!hits) logImport("✗ " + name + " — no followers_*.json / following.json inside; drop those files directly if the export layout changed.", "err");
+      const hits = ents.filter((e) => EXPORT_FILE.test(e.name));
+      for (const en of hits){ const res = parseExport(en.name, read(await zipExtract(buf, en))); addParsed(res, res.role ? [res.role] : [], name + " → " + en.name.split("/").pop()); }
+      if (!hits.length) logImport("✗ " + name + " — no follower, following, friends or connections file inside. If the layout changed, drop that one file, or paste the list.", "err");
       return;
     }
-    if (lower.endsWith(".docx")){
-      if (!zipHasSupport()){ logImport("✗ " + name + " — this browser can't unzip locally; copy the document text and paste it instead.", "err"); return; }
-      const buf = await file.arrayBuffer();
-      const ents = zipEntries(buf);
-      const docEnt = ents.find(e => e.name === "word/document.xml");
-      if (!docEnt){ logImport("✗ " + name + " — no word/document.xml found", "err"); return; }
-      const xml = new TextDecoder().decode(await zipExtract(buf, docEnt));
-      const text = docxTextFromXml(xml);
-      const res = parsePaste(text);
-      addParsed(res, [], name + " (text)");
+    const text = await file.text(), looksJson = /^\s*[{[]/.test(text);
+    if (looksJson && /"app"\s*:\s*"winnow"/.test(text)){ adoptSession(importWinnowJSON(text), "Re-imported your Winnow export — rankings intact."); return; }
+    if (looksJson || /\.(json|js|csv)$/.test(lower)){
+      const res = parseExport(name, text);
+      if (lower.endsWith(".csv") && !res.platform && !res.entries.some((e) => e.platform)) addPlain(res, name);
+      else addParsed(res, res.role ? [res.role] : [], name);
       return;
     }
-    const text = await file.text();
-    if (lower.endsWith(".json") || text.trim().startsWith("{") || text.trim().startsWith("[")){
-      // Winnow re-import?
-      try {
-        const probe = JSON.parse(text);
-        if (probe && probe.app === "winnow" && probe.tiers){
-          const sess = importWinnowJSON(text);
-          adoptSession(sess, "Re-imported your Winnow export — rankings intact.");
-          return;
-        }
-      } catch (e){ /* fall through to IG parse */ }
-      const role = roleFromFilename(name);
-      const res = parseInstagramJSON(text, role);
-      addParsed(res, res.role ? [res.role] : [], name);
-      return;
-    }
-    if (lower.endsWith(".csv")){ addParsed(parseCSV(text), [], name); return; }
-    addParsed(parsePaste(text), [], name + " (as text)");
+    addPlain(parsePaste(text), name + " (as text)");
   } catch (err){
     logImport("✗ " + name + " — " + err.message, "err");
   }
@@ -1172,26 +1406,74 @@ drop.addEventListener("drop", async (e) => { for (const f of e.dataTransfer.file
 $("#pastebtn").addEventListener("click", () => {
   const t = $("#pastebox").value;
   if (!t.trim()) return;
-  addParsed(parsePaste(t), [], "pasted list");
+  addPlain(parsePaste(t), "pasted list");
   $("#pastebox").value = "";
 });
 $("#demobtn").addEventListener("click", () => {
-  imported = [{ entries: makeFixture(42, 120), roles: [], label: "demo" }];   // the fixture carries its own followers/following marks
+  imported = [{ entries: makeFixture(42, 120), roles: [], label: "demo", demo: true }];   // the fixture carries its own followers/following marks
   logImport("✓ demo dataset loaded — 120 fictional people (nothing real, nothing leaves)", "ok");
   refreshStartState();
 });
 
+/* ---------- connector window: the only part that goes online (connect.html, ADR-004) ---------- */
+const LOCAL = location.protocol === "file:";
+const conns = {};                         // platform → { win, ready, plan waiting to be sent }
+function post(c, m){ try { c.win.postMessage(Object.assign({ winnow: 1 }, m), LOCAL ? "*" : location.origin); } catch (e){} }
+function connector(p){
+  let c = conns[p];
+  if (c && !c.win.closed){ c.win.focus(); return c; }
+  const win = window.open("connect.html#" + p, "winnow-" + p, "popup,width=600,height=800");
+  if (!win){ toast("Your browser blocked the connector window. Allow pop-ups for this page and try again."); return null; }
+  c = conns[p] = { win, ready: false, plan: null };
+  post(c, { type: "hello" });             // if it was still open from before a reload, it answers
+  return c;
+}
+function sendPlan(p, items){
+  const c = connector(p); if (!c) return;
+  c.plan = { type: "plan", platform: p, account: S.accounts[p] || null, items: items.map(({ key, kind, username, rid, name }) => ({ key, kind, username, rid, name })) };
+  if (c.ready){ post(c, c.plan); c.plan = null; }
+}
+window.addEventListener("message", (e) => {
+  const d = e.data, p = Object.keys(conns).find((k) => conns[k].win === e.source);
+  if (!p || !d || d.winnow !== 1 || (!LOCAL && e.origin !== location.origin)) return;
+  const c = conns[p];
+  if (d.type === "ready"){ c.ready = true; if (c.plan){ post(c, c.plan); c.plan = null; } }
+  else if (d.type === "people") gotPeople(d);
+  else if (d.type === "result" || d.type === "undone") gotResult(d);
+  else if (d.type === "refused") toast(String(d.why || "The connector couldn't use that.").slice(0, 200));
+});
+function gotPeople(d){
+  const r = peopleFromConnector(d); if (!r || !r.entries.length) return;
+  const label = PLATFORMS[r.platform].label + " @" + r.account.handle, old = imported.find((x) => x.account && x.platform === r.platform);
+  imported = imported.filter((x) => x !== old && !x.demo);
+  imported.push({ entries: r.entries, roles: [], label, platform: r.platform, account: r.account });
+  logImport("✓ " + label + " — " + people(mergeEntries([{ entries: r.entries }]).entries.length) + (old ? ", replacing the last load" : "") + (r.partial ? ". You stopped early, so some people may be missing or look one-way when they aren't" : ""), r.partial ? "err" : "ok");
+  refreshStartState();
+  if (!$("#screen-landing").classList.contains("active")) toast(label + " is loaded and waiting on the start screen.");
+}
+let redraw = 0;
+function gotResult(d){
+  const at = String(d.key || "").indexOf(":"), id = String(d.key).slice(at + 1);
+  if (at < 0 || !S.byId.has(id) || !KINDS.includes(d.kind)) return;
+  const ok = d.status === "done" || d.status === "already";
+  if (d.type === "undone"){ if (ok) forgetApplied(S, id, d.kind === "follow" ? "unfollow" : "follow"); }
+  else if (ok) recordApplied(S, id, d.kind);
+  else if (d.status === "gone") recordApplied(S, id, "gone");
+  dirty = true; persistThrottled(); clearTimeout(redraw);
+  redraw = setTimeout(() => { if ($("#screen-results").classList.contains("active")) drawResults(); }, 250);
+}
+$$("[data-connect]").forEach((b) => b.addEventListener("click", () => connector(b.dataset.connect)));
+
 /* ---------- start ---------- */
 $("#startbtn").addEventListener("click", () => {
-  const p = currentPreset();
-  const merged = mergeEntries(imported);
-  S.init(merged.entries, { mode: $("#modesel").value, tiers: p.tiers, binName: p.binName, twoPass: $("#twopass").checked });
-  dirty = true; saveConsent = false; consentAskedThisSession = false;
+  const p = currentPreset(), accounts = {};
+  for (const x of imported) if (x.account) accounts[x.platform] = x.account;
+  S = new SessionEngine().init(whoToSort(), { mode: $("#modesel").value, tiers: p.tiers, binName: p.binName, layout: p.layout, twoPass: $("#twopass").checked, accounts, demo: imported.every((x) => x.demo) });
+  picks = {}; dirty = true; saveConsent = false; consentAskedThisSession = false;
   startTriage();
 });
 function adoptSession(sess, msg){
-  Object.assign(S, sess);           // engine instance fields
-  S.byId = sess.byId;
+  S = sess; picks = {};
   dirty = true;
   toast(msg || "Session loaded.");
   if (S.done()) renderResults(); else startTriage();
@@ -1218,40 +1500,26 @@ async function checkResume(){
 }
 
 /* ---------- triage screen ---------- */
-const DIRS = ["l", "u", "r", "d"];       // left, up, right, down → tiers[0..3]
 function activeDirs(){
-  if (S.phase === "binary") return { r: { key: "keep", name: "Keep" }, l: { key: "bin", name: S.binName }, u: null, d: null };
-  return { l: { key: S.tiers[0].key, name: S.tiers[0].name }, u: { key: S.tiers[1].key, name: S.tiers[1].name },
-           r: { key: S.tiers[2].key, name: S.tiers[2].name }, d: { key: S.tiers[3].key, name: S.tiers[3].name } };
-}
-function tierColor(key){
-  const i = S.tiers.findIndex(t => t.key === key);
-  return i >= 0 ? TIER_COLORS[i] : "var(--bin)";
+  if (S.phase === "binary") return { r: { key: "keep", name: "Keep", color: "var(--accent)" }, l: { key: "bin", name: S.binName, color: "var(--bin)" }, u: null, d: null };
+  const dirs = dirsOf(S.tiers, S.binName, S.layout), cur = S.current();
+  if (S.layout === "swipe" && cur && relationOf(S, cur).iFollow) dirs.u.off = true;      // nobody to follow back
+  return dirs;
 }
 function renderLegend(){
   $("#binhint").textContent = S.binName;
-  const leg = $("#legend"); leg.innerHTML = "";
-  const dirs = activeDirs();
-  const arrows = { l: "←", u: "↑", r: "→", d: "↓" };
+  const leg = $("#legend"), dirs = activeDirs(), at = leg.contains(document.activeElement) ? document.activeElement.dataset.d : ""; leg.innerHTML = "";
+  /* each pile is also a button, for anyone who can't or doesn't want to drag */
+  const cell = (d, t, label) => leg.append(el("button", { class: "cell", "data-d": d, disabled: t.off ? "" : null, style: "border-left-color:" + t.color,
+    onclick: (e) => { if (e.detail) e.currentTarget.blur(); if (d === "w") doBin(); else commitDirection(d); } }, el("b", null, label + " " + t.name),
+    el("span", { class: "muted" }, "  · " + (t.key === "keep" ? S.keepPool.length : Object.values(S.assignments).filter(v => v === t.key).length))));
   for (const d of DIRS){
-    if (!dirs[d]) continue;
-    const color = dirs[d].key === "keep" ? "var(--accent)" : dirs[d].key === "bin" ? "var(--bin)" : tierColor(dirs[d].key);
-    const cnt = dirs[d].key === "keep" ? S.keepPool.length
-              : Object.values(S.assignments).filter(v => v === dirs[d].key).length;
-    leg.append(el("div", { class: "cell", style: "border-left-color:" + color },
-      el("b", null, arrows[d] + " " + dirs[d].name), el("span", { class: "muted" }, "  · " + cnt)));
+    const t = dirs[d], hint = $("#hint-" + d);
+    if (t) cell(d, t, ARROW[d]);
+    hint.textContent = t ? t.name : ""; hint.style.borderColor = hint.style.color = t ? t.color : "transparent";
   }
-  if (S.phase !== "binary"){
-    const binCnt = Object.values(S.assignments).filter(v => v === "bin").length;
-    leg.append(el("div", { class: "cell", style: "border-left-color:var(--bin)" },
-      el("b", null, "Space " + S.binName), el("span", { class: "muted" }, "  · " + binCnt)));
-  }
-  for (const d of DIRS){
-    const h = $("#hint-" + d);
-    h.textContent = dirs[d] ? dirs[d].name : "";
-    h.style.borderColor = dirs[d] ? (dirs[d].key === "keep" ? "var(--accent)" : dirs[d].key === "bin" ? "var(--bin)" : tierColor(dirs[d].key)) : "transparent";
-    h.style.color = h.style.borderColor;
-  }
+  if (S.phase !== "binary" && S.layout !== "swipe") cell("w", { key: "bin", name: S.binName, color: "var(--bin)" }, "Space");
+  const again = at && leg.querySelector('[data-d="' + at + '"]:enabled'); if (again) again.focus({ preventScroll: true });     // the row was redrawn under the keyboard
 }
 function renderStats(){
   const st = S.stats();
@@ -1273,41 +1541,45 @@ function renderCard(){
     if (S.done()){ finishTriage(); return; }
     return;
   }
-  cardEl = el("div", { class: "tiercard", role: "group", "aria-label": "Current person: " + cur.username },
-    el("div", { class: "uname" }, (cur.username.startsWith("@") ? "" : "@") + cur.username),
-    cur.displayName ? el("div", { class: "dname" }, cur.displayName) : null,
+  const badge = (t) => el("span", { class: "badge" }, t), also = nameOf(cur) === cur.displayName ? "" : cur.displayName;
+  const when = (d) => d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  cardEl = el("div", { class: "tiercard", role: "group", "aria-label": "Current person: " + nameOf(cur) },
+    el("div", { class: "uname" }, ...soft(nameOf(cur))),
+    also ? el("div", { class: "dname" }, also) : null,
+    cur.note ? el("p", { class: "note" }, cur.note) : null,
     el("div", { class: "meta" },
-      overlapOf(cur) ? el("span", { class: "badge" }, overlapOf(cur)) : null,
-      cur.href ? el("a", { href: cur.href, target: "_blank", rel: "noopener noreferrer", class: "small",
-                           title: "Opens their profile in a new tab — the only network action Winnow ever takes, and only when you click" }, "profile ↗") : null));
+      cur.platform && manyPlatforms ? badge(PLATFORMS[cur.platform].label) : null,
+      overlapOf(cur) ? badge(overlapOf(cur)) : null,
+      cur.ts ? badge("since " + when(new Date(cur.ts * 1000))) : null,
+      cur.last ? badge("last posted " + when(new Date(cur.last + "T12:00"))) : null,
+      cur.href ? el("a", { href: cur.href, target: "_blank", rel: "noopener noreferrer", class: "small", title: "Opens their profile in a new tab" }, "profile ↗") : null));
   stage.append(cardEl);
   attachGestures(cardEl);
 }
-function startTriage(){ show("screen-triage"); renderCard(); }
+let manyPlatforms = false;               // then each card says where the person is
+function startTriage(){
+  manyPlatforms = new Set(S.entries.map((e) => e.platform)).size > 1; $("#triagehead").textContent = S.layout === "swipe" ? "Keep or let go?" : "Triage";
+  show("screen-triage"); renderCard();
+}
 let busy = false;                        // a card is flying off: ignore input until the next one is on screen
 function commitDirection(d){
-  if (busy) return;
-  const dirs = activeDirs();
-  const target = dirs[d];
-  if (!target){ toast("Rough sweep: → keep or ← " + S.binName + " for now."); return; }
-  flyOff(d, () => {
-    const cur = S.current();
-    S.assign(target.key);
-    announce((cur ? cur.username : "") + " → " + target.name + " · " + (S.totalInPass() - S.remaining()) + " of " + S.totalInPass());
-    dirty = true; persistThrottled(); maybeAskConsent();
-    renderCard();
-  });
+  const cur = S.current(), to = activeDirs()[d];
+  if (busy || !cur) return;
+  if (!to){ toast("Rough sweep: → keep or ← " + S.binName + " for now."); return; }
+  if (to.off){ toast("You already follow " + nameOf(cur) + ". Press → to keep them."); return; }
+  flyOff(d, () => decide(to));
 }
 function doBin(){
-  if (busy) return;
-  if (S.phase === "binary"){ commitDirection("l"); return; }
-  flyOff("w", () => {
-    const cur = S.current();
-    S.assign("bin");
-    announce((cur ? cur.username : "") + " → " + S.binName);
-    dirty = true; persistThrottled(); maybeAskConsent();
-    renderCard();
-  });
+  if (busy || !S.current()) return;
+  if (S.phase === "binary" || S.layout === "swipe") commitDirection("l");
+  else flyOff("w", () => decide({ key: "bin", name: S.binName }));
+}
+function decide(to){
+  const cur = S.current(); S.assign(to.key);
+  dirty = true; persistThrottled(); renderCard();
+  const next = S.current(), n = S.totalInPass();
+  announce(nameOf(cur) + " → " + to.name + " · " + (n - S.remaining()) + " of " + n + (next ? ". Next: " + [nameOf(next), overlapOf(next)].filter(Boolean).join(", ") : ""));
+  maybeAskConsent();
 }
 function flyOff(d, after){
   if (!cardEl || reducedMotion()){ after(); return; }
@@ -1334,7 +1606,7 @@ $("#undobtn").addEventListener("click", (e) => { doUndo(); if (e.detail) e.curre
 $("#skipbtn").addEventListener("click", (e) => { doSkip(); if (e.detail) e.currentTarget.blur(); });
 $("#renamebtn").addEventListener("click", () => {
   modal((m, close) => {
-    m.append(el("h2", { style: "margin-top:0" }, "Rename tiers"));
+    m.append(el("h2", { style: "margin-top:0" }, "Rename piles"));
     const inputs = S.tiers.map((t, i) => {
       const inp = el("input", { type: "text", value: t.name, style: "width:100%;margin:4px 0;border-left:6px solid " + TIER_COLORS[i] });
       m.append(inp); return inp;
@@ -1388,7 +1660,7 @@ function attachGestures(card){
     const horiz = ax >= ay;
     const d = horiz ? (dx > 0 ? "r" : "l") : (dy > 0 ? "d" : "u");
     const mag = clamp((horiz ? ax : ay) / THRESH, 0, 1);
-    for (const k of DIRS) $("#hint-" + k).style.opacity = (k === d && dirs[k]) ? mag : 0;
+    for (const k of DIRS) $("#hint-" + k).style.opacity = (k === d && dirs[k] && !dirs[k].off) ? mag : 0;
   });
   function settle(commit){
     for (const k of DIRS) $("#hint-" + k).style.opacity = 0;
@@ -1409,8 +1681,8 @@ function attachGestures(card){
     const vel = horiz ? Math.abs(vx) : Math.abs(vy);
     const d = horiz ? (dx > 0 ? "r" : "l") : (dy > 0 ? "d" : "u");
     const dirs = activeDirs();
-    if ((dist > THRESH || (dist > 34 && vel > 0.55)) && dirs[d]){
-      settle(true); commitDirection(d); return;
+    if (dist > THRESH || (dist > 34 && vel > 0.55)){
+      settle(!!dirs[d] && !dirs[d].off); commitDirection(d); return;     // if that way is closed, it says why
     }
     settle(false);
     // triple-tap → bin (FR-6)
@@ -1425,9 +1697,10 @@ function attachGestures(card){
 }
 
 /* consent (FR-13): accurate, once, after 50 decisions */
-function maybeAskConsent(){
-  if (saveConsent || consentAskedThisSession || S.decisions < 50) return;
+async function maybeAskConsent(){
+  if (saveConsent || consentAskedThisSession || S.decisions < 50 || S.done()) return;
   consentAskedThisSession = true;
+  const old = await savedBefore(); if (openModal || !$("#screen-triage").classList.contains("active")) return;
   /* keep the flow: an arrow key means "not now". It puts the question away and sorts nobody. */
   const aside = (e) => {
     if (!/^Arrow/.test(e.key)) return;
@@ -1437,6 +1710,7 @@ function maybeAskConsent(){
   const close = modal((m, closeFn) => {
     m.append(el("h2", { style: "margin-top:0" }, "Save progress on this device?"),
       el("p", null, "If you say yes, your session (the people, your choices, and any rankings) is stored in this browser on this device, and nowhere else. Anyone who can use this browser profile could read it. One tap wipes it."),
+      old ? el("p", { class: "err" }, "It replaces the session you saved on " + old + ".") : "",
       el("p", { class: "muted small" }, "Safari clears a site's saved data after seven days without a visit, unless you add Winnow to your Home Screen. Download the JSON if you want a copy that lasts."),
       el("div", { class: "row" },
         el("button", { class: "primary", onclick: async () => { closeFn(); await startSaving(); toast("Saving on this device from now on."); } }, "Yes, save here"),
@@ -1445,6 +1719,8 @@ function maybeAskConsent(){
   document.addEventListener("keydown", aside, true);
 }
 function finishTriage(){ dirty = true; persistThrottled(); renderResults(); }
+$("#sofarbtn").addEventListener("click", () => { if (!busy) renderResults(); });
+$("#morebtn").addEventListener("click", () => startTriage());
 
 /* ---------- results + ranking hub (FR-10, FR-20, FR-26, FR-27) ---------- */
 function renderSaveState(){
@@ -1452,18 +1728,27 @@ function renderSaveState(){
     ? "Saving locally on this device (mode: " + S.mode + "). Wipe removes it completely."
     : "Nothing is stored — this session lives in memory only until you choose to save.";
 }
-function renderResults(){
-  show("screen-results");
-  renderSaveState();
+function markOf(id){ const a = S.applied[id]; return !a ? "" : a.gone ? "not found" : [a.unfollow && "unfollowed", a.remove && "removed", a.follow && "followed"].filter(Boolean).join(", "); }
+function personLine(id, left, right){
+  const e = S.byId.get(id), m = markOf(id), also = nameOf(e) === e.displayName ? "" : e.displayName;
+  return el("div", { class: "entryline" }, el("span", null, left, nameOf(e), also ? el("span", { class: "muted" }, "  — " + also) : null),
+    el("span", { class: "muted small" }, m ? el("span", { class: "badge" }, m) : null, " ", right));
+}
+function renderResults(){ show("screen-results"); drawResults(); }
+function drawResults(){
+  const swipe = S.layout === "swipe";
+  renderSaveState(); renderApply();
   const st = S.stats();
   const mins = st.elapsedMs / 60000;
-  const asideCount = S.tierMembers("bin").length;
-  const keptCount = S.entries.length - asideCount;
-  $("#resstats").textContent = keptCount + " kept in your circles · " + asideCount + " set aside — nothing lost" +
-    " · " + st.decisions + " decisions" +
+  const asideCount = S.tierMembers("bin").length, sorted = Object.keys(S.assignments).length, left = S.entries.length - sorted;
+  $("#reshead").textContent = left ? "So far" : "Winnowed.";
+  $("#morebtn").style.display = left ? "" : "none"; $("#morebtn").textContent = "Keep swiping (" + left.toLocaleString() + " left) →";
+  $("#resstats").textContent = (swipe ? S.tiers.concat({ key: "bin", name: S.binName }).map((t) => S.tierMembers(t.key).length + " " + t.name.toLowerCase()).join(" · ")
+      : (sorted - asideCount) + " kept in your circles · " + asideCount + " set aside — nothing lost") +
+    " · " + st.decisions + (st.decisions === 1 ? " decision" : " decisions") +
     (mins > 0.1 ? " · " + mins.toFixed(1) + " min · " + (st.perMin).toFixed(1) + "/min" : "");
   /* ranking guardrail intro (FR-26) — the honest framing of Section 7.6 */
-  const anyRankable = S.tiers.some(t => S.tierMembers(t.key).length >= 2);
+  const anyRankable = !swipe && S.tiers.some(t => S.tierMembers(t.key).length >= 2);
   const ri = $("#rankintro"); ri.innerHTML = "";
   ri.style.display = anyRankable ? "" : "none";
   if (anyRankable){
@@ -1484,7 +1769,8 @@ function renderResults(){
               "ranked · " + (rk.method === "topk" ? "top " + rk.orderedIds.length : "full")) : null),
       el("div", { class: "row" },
         el("button", { onclick: () => copyTierCSV(t) }, "Copy CSV"),
-        ids.length >= 2 ? el("button", { onclick: () => openRankRouter(t.key) }, rk ? "Re-rank" : "Rank ⇅") : null,
+        swipe && ids.length ? el("button", { onclick: () => { S.requeue(t.key); dirty = true; persistThrottled(); startTriage(); } }, "Go again ↺") : null,
+        !swipe && ids.length >= 2 ? el("button", { onclick: () => openRankRouter(t.key) }, rk ? "Re-rank" : "Rank ⇅") : null,
         rk ? el("button", { class: "quiet", onclick: () => {
               S.clearRanking(t.key); dirty = true; persistThrottled();
               toast("Ranking cleared for " + t.name + ".", () => { S.undo(); renderResults(); });
@@ -1499,12 +1785,8 @@ function renderResults(){
     const list = el("div", { style: "margin-top:8px" });
     const LIMIT = 400;
     ids.slice(0, LIMIT).forEach(id => {
-      const e = S.byId.get(id);
       const r = S.rankOf(t.key, id);
-      list.append(el("div", { class: "entryline" },
-        el("span", null, r ? el("span", { class: "ranknum" }, "#" + r + " ") : el("span", { class: "ranknum" }, ""),
-          "@" + e.username, e.displayName ? el("span", { class: "muted" }, "  — " + e.displayName) : null),
-        el("span", { class: "muted small" }, overlapOf(e))));
+      list.append(personLine(id, swipe ? null : el("span", { class: "ranknum" }, r ? "#" + r + " " : ""), overlapOf(S.byId.get(id))));
     });
     if (ids.length > LIMIT) list.append(el("p", { class: "muted small" }, "…and " + (ids.length - LIMIT) + " more (all present in exports)"));
     panel.append(list);
@@ -1514,24 +1796,103 @@ function renderResults(){
   const bin = $("#binpanel"); bin.innerHTML = "";
   const binIds = S.tierMembers("bin");
   bin.append(el("div", { class: "spread" },
-    el("b", { style: "font-family:var(--font-ui)" }, S.binName + " — carried aside, kept whole, never ranked"),
+    el("b", { style: "font-family:var(--font-ui)" }, S.binName + (swipe ? "" : " — carried aside, kept whole, never ranked")),
     el("span", { class: "tag" }, binIds.length + " entries")));
   const bl = el("div", { style: "margin-top:8px" });
   binIds.slice(0, 200).forEach(id => {
-    const e = S.byId.get(id);
-    bl.append(el("div", { class: "entryline" },
-      el("span", null, "@" + e.username),
-      el("button", { class: "quiet small", onclick: () => {
-        S.restoreFromBin(id); dirty = true; persistThrottled();
-        toast("@" + e.username + " back in the queue.", () => { S.undo(); renderResults(); });
-        if (!S.done()) startTriage(); else renderResults();
-      } }, "restore ↩")));
+    bl.append(personLine(id, null, el("button", { class: "quiet small", onclick: () => {
+      S.restoreFromBin(id); dirty = true; persistThrottled();
+      toast(nameOf(S.byId.get(id)) + " back in the queue.", () => { S.undo(); renderResults(); });
+      if (!S.done()) startTriage(); else renderResults();
+    } }, "restore ↩")));
   });
   if (binIds.length > 200) bl.append(el("p", { class: "muted small" }, "…and " + (binIds.length - 200) + " more"));
   bin.append(bl);
 }
+/* ---------- making it real: what to change, then the connector or the guide does it ---------- */
+let picks = {};                           // platform → which kinds are ticked, and who was unticked
+function picksFor(p){ return picks[p] || (picks[p] = { unfollow: true, remove: false, follow: S.layout === "swipe", off: new Set() }); }
+function chosen(p, g){ const o = picksFor(p); return KINDS.flatMap((k) => o[k] ? g[k].filter((i) => !o.off.has(i.key)) : []); }
+function renderApply(){
+  const box = $("#applybox"), plans = buildPlan(S), did = {}; box.innerHTML = "";
+  for (const id of Object.keys(S.applied)) for (const w of markOf(id).split(", ").filter(Boolean)) did[w] = (did[w] || 0) + 1;
+  const so = Object.entries(did).map(([w, n]) => n.toLocaleString() + " " + w).join(", "), left = Object.values(plans).some((g) => KINDS.some((k) => g[k].length));
+  if (!left && !so) return;
+  const panel = el("div", { class: "panel apply" }, el("h2", { style: "margin-top:0" }, S.demo ? "What happens next" : left ? "Apply it to your account" : "All applied"),
+    el("p", null, S.demo ? "These people are made up, so there's no account to change. With your own list, this is what Winnow would do:"
+      : !left ? so + "." : so ? "So far: " + so + ". Still to do:" : "Nothing has changed yet. Tick what you want done."));
+  for (const [p, g] of Object.entries(plans)) panel.append(applyGroup(p, g));
+  box.append(panel);
+}
+function applyGroup(p, g){
+  const P = PLATFORMS[p], o = picksFor(p), n = new Set(KINDS.flatMap((k) => g[k].map((i) => i.id))).size, acct = S.accounts[p];
+  if (!P && !S.demo) return el("label", { class: "tick" }, el("span", null, "Which app are these " + people(n) + " on?"),
+    el("select", { onchange: (e) => { S.platform = e.target.value; dirty = true; persistThrottled(); drawResults(); } }, el("option", { value: "" }, "Choose…"), ...Object.entries(PLATFORMS).map(([k, x]) => el("option", { value: k }, x.label))));
+  const go = el("button", { class: "primary", onclick: () => P.how === "connect" ? sendPlan(p, chosen(p, g)) : openGuide(p, chosen(p, g)) });
+  const list = el("div", { class: "pickscroll" }), more = el("details", { class: "small", ontoggle: () => fill() }, el("summary", null, "See the list, or leave someone out"), list);
+  const update = () => { const c = chosen(p, g).length; go.disabled = !c; go.textContent = !c ? "Nothing ticked" : P && P.how === "guided" ? "Go through " + c.toLocaleString() + " on " + P.label + " →" : "Apply " + c.toLocaleString() + (c === 1 ? " change" : " changes") + " on " + (P ? P.label : "") + " →"; };
+  const fill = () => {
+    if (!more.open) return; list.innerHTML = "";
+    for (const k of KINDS) if (o[k]) for (const i of g[k]) list.append(el("label", { class: "tick" },
+      el("input", { type: "checkbox", checked: o.off.has(i.key) ? null : "", onchange: (e) => { if (e.target.checked) o.off.delete(i.key); else o.off.add(i.key); update(); } }), el("span", null, nameOf(S.byId.get(i.id)) + " · " + verbOf(p, k).toLowerCase())));
+  };
+  const why = { unfollow: "you let go", remove: "you let go who follow you. Winnow can't put a removed follower back.", follow: S.layout === "swipe" ? "" : "you kept, who follow you" };
+  const line = (k) => el("span", null, el("b", null, verbOf(p, k)), " · " + people(g[k].length) + " " + (g[k].length === 1 ? why[k].replace("who follow ", "who follows ") : why[k]));
+  const out = el("div", null, P ? el("h3", null, P.label + (acct ? " · @" + acct.handle : "")) : null,
+    ...KINDS.filter((k) => g[k].length).map((k) => S.demo ? el("p", null, line(k)) : el("label", { class: "tick" }, el("input", { type: "checkbox", checked: o[k] ? "" : null, onchange: (e) => { o[k] = e.target.checked; update(); fill(); } }), line(k))),
+    g.cant && P ? el("p", { class: "muted small" }, "Winnow can't remove followers on " + P.label + ", so " + people(g.cant) + " you let go will still follow you.") : null);
+  if (S.demo || !n) return out;
+  update();
+  out.append(more, el("div", { class: "row", style: "margin-top:10px" }, go), el("p", { class: "muted small" }, P.how === "connect" ? "Opens the connector window. You sign in there and see the full list again before anything happens."
+    : "Winnow can't press the buttons on " + P.label + ". It opens each profile, you press, and it keeps count."));
+  return out;
+}
+
+/* ---------- the guide: one profile at a time, for platforms where only you can press the button ---------- */
+let guide = null;                         // { p, items, i, seen, did, rest }
+const REST_EVERY = 25;
+function openGuide(p, items){ guide = { p, items, i: 0, seen: false, did: 0, rest: false, ownTab: false }; show("screen-guided"); drawGuide(); }
+function visit(){
+  const it = guide.items[guide.i], own = it.kind === "remove" && PLATFORMS[guide.p].own;
+  if (navigator.clipboard) navigator.clipboard.writeText(it.username.replace(/^@/, "")).then(() => { const c = $("#copied"); if (c) c.textContent = "Name copied. "; }, () => {});
+  if (!(own && guide.ownTab)) window.open(own || it.href, "_blank", "noopener");      // removals on your own profile need one tab, not one each
+  if (own) guide.ownTab = true;
+  guide.seen = true; guide.rest = false; drawGuide();
+}
+function guideMark(what){                 // what = the change that was made, "gone", or "" to leave them for later
+  const it = guide.items[guide.i], seen = guide.seen;
+  it.was = what; if (what) recordApplied(S, it.id, what);
+  if (what === it.kind) guide.did++;
+  dirty = true; persistThrottled(); guide.i++; guide.seen = false;
+  guide.rest = what === it.kind && guide.did % REST_EVERY === 0 && guide.i < guide.items.length;
+  if (seen && !guide.rest && guide.items[guide.i]) visit(); else drawGuide();
+}
+function guideBack(){
+  if (guide.rest){ guide.rest = false; }
+  const it = guide.items[--guide.i];
+  if (it.was){ forgetApplied(S, it.id, it.was); if (it.was === it.kind) guide.did--; it.was = ""; }
+  guide.seen = true; dirty = true; persistThrottled(); drawGuide();
+}
+function drawGuide(){
+  const g = guide, it = g.items[g.i], n = g.items.length, P = PLATFORMS[g.p], card = $("#guidecard"), row = el("div", { class: "row", style: "margin-top:14px" });
+  const add = (t, fn, c) => { const b = el("button", { class: c || "", onclick: fn }, t); row.append(b); return b; };
+  $("#guidebar").style.width = (100 * g.i / n) + "%"; card.innerHTML = "";
+  if (!it || g.rest){
+    $("#guidehead").textContent = it ? g.did + " done" : P.label + ": that's everyone";
+    card.append(el("p", null, it ? "A good moment for a break. Platforms can pause an account that makes a lot of changes in a row." : g.did + " of " + n + " done." + (g.did < n ? " Anyone you skipped is still on your list." : "")), row);
+    if (it) add("Keep going", visit, "primary"); add("Back to results", renderResults, it ? "" : "primary"); add("← Previous", guideBack, "quiet");
+  } else {
+    const e = S.byId.get(it.id), name = nameOf(e), last = g.i === n - 1;
+    $("#guidehead").textContent = P.label + " · " + (g.i + 1) + " of " + n;
+    card.append(el("div", null, el("span", { class: "badge" }, verbOf(g.p, it.kind)), el("h2", { style: "margin:.4em 0 0;overflow-wrap:anywhere" }, ...soft(name)), e.displayName && e.displayName !== name ? el("p", { class: "muted", style: "margin:0" }, e.displayName) : null,
+      el("p", null, stepsFor(g.p, it.kind)), g.seen ? el("p", { class: "muted small" }, el("span", { id: "copied" }), "Didn't open? ", el("a", { href: it.kind === "remove" && P.own || it.href, target: "_blank", rel: "noopener noreferrer" }, "Open it from here"), ".") : null), row);
+    if (g.seen) add(last ? "Done" : "Done, next one ↗", () => guideMark(it.kind), "primary"); else add("Open " + name + " ↗", visit, "primary");
+    add("Skip", () => guideMark("")); add("Account is gone", () => guideMark("gone"));
+    if (g.i) add("← Previous", guideBack, "quiet"); add("Stop for now", renderResults, "quiet");
+  }
+  row.querySelector(".primary").focus({ preventScroll: true });       // so Enter carries on when you come back from their profile
+}
 function copyTierCSV(t){
-  const prof = S.mode === "professional";
   const rows = [["username", "display_name", "profile_url", "rank"].join(",")];
   for (const id of S.tierMembers(t.key)){
     const e = S.byId.get(id);
@@ -1549,14 +1910,16 @@ function download(name, text, type){
 $("#dlcsv").addEventListener("click", () => download("winnow-" + S.mode + ".csv", exportCSV(S), "text/csv"));
 $("#dljson").addEventListener("click", () => download("winnow-" + S.mode + ".json", exportJSON(S), "application/json"));
 $("#copyjson").addEventListener("click", () => navigator.clipboard.writeText(exportJSON(S)).then(() => toast("JSON copied."), () => toast("Clipboard blocked — use Download.")));
-$("#savebtn").addEventListener("click", async () => { await startSaving(); renderSaveState(); toast("Saved on this device."); });
+$("#savebtn").addEventListener("click", async () => {
+  const old = await savedBefore(); if (old && !confirm("This replaces the session you saved on " + old + ". Save anyway?")) return;
+  await startSaving(); renderSaveState(); toast("Saved on this device."); });
 $("#wipebtn").addEventListener("click", async () => {
   await store.del("session:personal"); await store.del("session:professional");
   saveConsent = false; renderSaveState(); toast("All saved Winnow data wiped from this device.");
 });
 $("#newbtn").addEventListener("click", () => {
   if (dirty && !saveConsent && !confirm("Start over? This in-memory session isn't saved.")) return;
-  imported = []; $("#importlog").innerHTML = ""; refreshStartState(); dirty = false;
+  imported = []; S = new SessionEngine(); $("#importlog").innerHTML = ""; refreshStartState(); dirty = false;
   show("screen-landing"); checkResume();
 });
 
@@ -1589,7 +1952,7 @@ function makeReorderList(listEl, ids, opts){
   opts = opts || {};
   let order = ids.slice();
   let grabbed = null;                 // id currently grabbed via keyboard
-  function label(id){ const e = S.byId.get(id); return "@" + e.username + (e.displayName ? " (" + e.displayName + ")" : ""); }
+  function label(id){ const e = S.byId.get(id), n = nameOf(e); return n + (e.displayName && e.displayName !== n ? " (" + e.displayName + ")" : ""); }
   function render(){
     listEl.innerHTML = "";
     order.forEach((id, idx) => {
@@ -1716,7 +2079,7 @@ function openDuel(ids, tierKey, fullOverride){
   show("screen-duel");
   renderDuel();
 }
-function duelLabel(id){ const e = S.byId.get(id); return "@" + e.username + (e.displayName ? "\n" + e.displayName : ""); }
+function duelLabel(id){ const e = S.byId.get(id), n = nameOf(e); return n + (e.displayName && e.displayName !== n ? "\n" + e.displayName : ""); }
 function renderDuel(){
   const t = S.tierByKey(duelTier);
   if (duel.complete()){ commitDuel(true); return; }
@@ -1791,8 +2154,8 @@ function openTopK(ids, tierKey){
       if (q && !lbl.includes(q)) continue;
       if (++shown > 120){ pool.append(el("li", { class: "muted small" }, "…filter to see more")); break; }
       pool.append(el("li", null,
-        el("span", { class: "grow" }, "@" + e.username + (e.displayName ? " — " + e.displayName : "")),
-        el("button", { "aria-label": "Pick @" + e.username, onclick: () => {
+        el("span", { class: "grow" }, nameOf(e) + (e.displayName && e.displayName !== nameOf(e) ? " — " + e.displayName : "")),
+        el("button", { "aria-label": "Pick " + nameOf(e), onclick: () => {
           topkState.picked = topkState.picked.concat([id]);
           topkState.ctrl.set(topkState.picked);
           renderPool();
@@ -1831,12 +2194,13 @@ function maybeOnboard(){
   if (uiFlagGet("onboarded")) return;
   modal((m, close) => {
     m.append(el("h2", { style: "margin-top:0" }, "Welcome to Winnow"),
-      el("p", null, "Winnowing is the old, patient art of tossing threshed grain so the wind carries the light stuff aside — nothing destroyed, only separated. Same idea here: load your exported follower list (or the demo), then sort each person with a swipe or the arrow keys into four circles of your naming. Space sets someone gently aside — kept and restorable, never deleted. Afterwards, optionally order the people within any circle."),
-      el("p", { class: "muted small" }, "Everything happens on this device. A Content-Security-Policy in this file blocks all network traffic — check the Network tab and see for yourself."),
+      el("p", null, "Winnowing is the old, patient art of tossing threshed grain so the wind carries the light stuff aside — nothing destroyed, only separated. Same idea here: bring the people you follow and the people who follow you, then swipe. Right keeps someone, left lets them go, up follows them back."),
+      el("p", null, "Swiping only sorts. At the end you see every change, and nothing happens to your account until you say so. If you'd rather sort people into circles, pick that under step 2."),
+      el("p", { class: "muted small" }, "This page can't go online: a Content-Security-Policy in the file forbids it. Connecting an account happens in a second window that you open yourself."),
       el("div", { class: "row" },
-        el("button", { class: "primary", onclick: () => { uiFlagSet("onboarded", "1"); close(); } }, "Got it"),
-        el("button", { class: "quiet", onclick: () => { uiFlagSet("onboarded", "1"); close(); $("#demobtn").click(); } }, "Show me with the demo")));
-  });
+        el("button", { class: "primary", onclick: close }, "Got it"),
+        el("button", { class: "quiet", onclick: () => { close(); $("#demobtn").click(); } }, "Show me with the demo")));
+  }, () => uiFlagSet("onboarded", "1"));      // however it was closed, it was seen
 }
 $("#verline").textContent = "v" + WINNOW_VERSION;
 fillPresets();
