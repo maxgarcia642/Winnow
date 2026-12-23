@@ -20,7 +20,7 @@ In both pages, the logic that needs no screen sits between two comments (`CORE-S
 
 ## Make a change
 
-Each page only runs the one script whose hash is written at its top. After editing a script, update the hash, then run the tests:
+Each page only accepts the one script and the one style sheet whose hashes are written at its top. After editing either, update the hashes, then run the tests:
 
 ```
 node scripts/csp-hash.mjs --write

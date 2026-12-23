@@ -47,7 +47,7 @@ await Promise.all(
   })
 );
 
-const dead = results.filter((r) => !r.ok).map((r) => r.slug).sort();
+const dead = results.filter((r) => !r.ok).map((r) => r.slug).sort((a, b) => a.localeCompare(b));
 console.log(`${slugs.length - dead.length}/${slugs.length} repositories reachable`);
 if (dead.length) {
   console.log("Not reachable (deleted, made private, or renamed without a redirect):");

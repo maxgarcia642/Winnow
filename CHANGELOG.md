@@ -19,11 +19,12 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - **Results so far**: leave the cards at any point, apply what you've sorted, and carry on later.
 - The piles under the card are buttons, for anyone who can't or doesn't want to swipe.
 - Installs as before, now with icons for phones and launchers that don't take SVG, and saved sessions from rc.2 still open.
+- The README opens with a moving picture of the app, recorded with the made-up people.
 - **For anyone who wants to help**: [how to contribute](CONTRIBUTING.md), forms for bugs, ideas and exports that won't load, a [release checklist](docs/RELEASING.md), and a list of [where the app differs from its plan](docs/README.md).
 
 **Changed**
 - In the two-pass rough sweep, → now means keep and ← means set aside, the same way round as the quick sweep.
-- `index.html` still can't go online. Its script is now allowed by hash instead of `'unsafe-inline'`, so run `node scripts/csp-hash.mjs --write` after editing it.
+- `index.html` still can't go online. Its script and its styles are now allowed by hash instead of `'unsafe-inline'`, so run `node scripts/csp-hash.mjs --write` after editing them.
 - Saving over a different saved session asks first.
 - The test suite now checks the plan's size budget, 150 KB gzipped. Both pages together use 80 KB of it.
 - Long piles show 200 people at a time, with a button for the rest.
@@ -45,6 +46,8 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - After "Start over", loading a Winnow file replaced the session you had saved.
 - A file dropped next to the drop box made the browser open it and leave the page. Now you can drop it anywhere on the start screen.
 - On narrow phones the start screen was wider than the screen once people were loaded.
+- The label that says where a card will go was hidden behind the card. On a phone you never saw it.
+- On a small phone the last piles were below the edge of the screen, and messages were squeezed into half its width.
 - A pasted line with thousands of commas froze the page.
 - For screen readers and voice control, the drop box is now called what's written on it, and the boxes for top picks, pile names and contact cadence have names.
 - The Undo in "Ranking cleared" and "back in the queue" messages wasn't saved. It also undid whatever you'd done last, even if that wasn't what the message was about.

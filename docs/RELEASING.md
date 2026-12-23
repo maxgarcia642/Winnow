@@ -4,6 +4,7 @@
 
 - [ ] `node tests/run-tests.mjs` and `node tests/browser.mjs` pass, and so do the checks on GitHub.
 - [ ] If the logic changed a lot: break it on purpose in a few places and see that the tests notice.
+- [ ] The moving picture in the README still looks like the app.
 - [ ] The version is the same in `index.html` (`WINNOW_VERSION`), `sw.js` (`VERSION`) and `CHANGELOG.md`.
 - [ ] If saved sessions changed: one saved by the last release still opens, or people are told before anything is lost.
 - [ ] Someone who has never seen it follows the README on a clean computer and gets it running.

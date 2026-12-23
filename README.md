@@ -6,6 +6,8 @@ Want more than keep or let go? Sort people into circles you name yourself, and r
 
 *Patience pays. 🦞*
 
+![Sorting made-up people one card at a time, with a finger or the arrow keys, and the list that comes out at the end](docs/demo.gif)
+
 ## Try it in 10 seconds
 
 Open `index.html`. That's the install. Click **"try the demo"** for 120 fictional people and take the full loop for a spin. Or flip the **Maxfolio** switch in the title bar and practise on people who don't exist.
@@ -114,7 +116,7 @@ It's a static folder. GitHub Pages: push it, enable Pages, done. No build step e
 
 Bluesky's one-click sign-in identifies an app by the web address of `client-metadata.json`. The file in this repository is for `https://maxgarcia642.github.io/Winnow/`. If you host Winnow anywhere else, change the addresses in it to yours. Without that, Bluesky still works with an app password.
 
-After editing the script in either page, run `node scripts/csp-hash.mjs --write`. Each page allows exactly one script, by its hash, so an edited page won't run until you do.
+After editing the script or the styles in either page, run `node scripts/csp-hash.mjs --write`. Each page allows exactly one script and one style sheet, by their hashes, so an edited page won't work until you do.
 
 ## Tests
 

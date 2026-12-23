@@ -13,7 +13,7 @@ Winnow sorts the people you follow. What it sells is a privacy promise anyone ca
 ## After every change
 
 ```
-node scripts/csp-hash.mjs --write   # after editing the script in either page, or it won't run
+node scripts/csp-hash.mjs --write   # after editing the script or the styles in either page, or they won't load
 node tests/run-tests.mjs
 node tests/browser.mjs              # needs Chrome, Edge or Chromium
 ```

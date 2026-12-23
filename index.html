@@ -4,9 +4,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-6wMr3YKhmuZzdAD/O7CQX9Rzr4gxvzDS+iUnFzSP/6MonCn4z6eWhhVhhrwWqPSW'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-+yDfg/KEK7xCfFZhpOMLlXGlncUQdVt1gXpAoFZyet1yjW244WiOlOGpQ0R2Vimv'; style-src 'sha384-FpcyqyxUc3lu8+rwDsoKa/UTNw6n7ivvaJdVwnIt6u65LP7MMdgSjSGegHjSP86K'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Winnow with Maxfolio</title>
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#d7d7d9">
@@ -51,14 +50,14 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 textarea{width:100%;min-height:110px;background:var(--card);border:1px solid var(--edge);border-radius:10px;padding:10px}
 input[type=text],input[type=number],select{background:var(--card);border:1px solid var(--edge);border-radius:8px;padding:7px 10px}
 select,label{max-width:100%}
-.drop{border:2px dashed var(--edge);border-radius:var(--radius);padding:22px;text-align:center;color:var(--muted);transition:border-color .15s}
+.drop{display:block;width:100%;background:none;border:2px dashed var(--edge);border-radius:var(--radius);padding:22px;font-size:16px;line-height:inherit;text-align:center;color:var(--muted);transition:border-color .15s}
 .drop.over{border-color:var(--accent);color:var(--accent)}
-.filelist{font-size:13px}
+.filelist{font-size:13px} h3.first{margin-top:0} #pastebox+.row{margin-top:8px}
 .err{color:var(--rust)} .ok{color:var(--accent)}
 .visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* ---- triage ---- */
 .stage{position:relative;height:min(56vh,440px);margin:10px 0;touch-action:none}
-.tiercard{position:absolute;inset:0;margin:auto;max-width:420px;height:100%;background:var(--card);border:1px solid var(--line);
+.tiercard{position:absolute;z-index:1;inset:0;margin:auto;max-width:420px;height:100%;background:var(--card);border:1px solid var(--line);
   border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:22px;user-select:none;cursor:grab;will-change:transform}
 .tiercard.dragging{cursor:grabbing;transition:none}
@@ -66,25 +65,38 @@ select,label{max-width:100%}
 .tiercard .uname{font-weight:700;font-size:clamp(21px,4.6vw,29px);line-height:1.3;max-width:100%;overflow-wrap:anywhere;text-align:center}
 .tiercard .dname{color:var(--muted);margin-top:6px;text-align:center}
 .tiercard .meta{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.hintlabel{position:absolute;font-weight:700;font-size:20px;padding:6px 14px;border-radius:10px;opacity:0;border:2px solid;background:var(--card)}
-.hintlabel.l{left:14px;top:50%;transform:translateY(-50%)}
-.hintlabel.r{right:14px;top:50%;transform:translateY(-50%)}
-.hintlabel.u{top:14px;left:50%;transform:translateX(-50%)}
-.hintlabel.d{bottom:14px;left:50%;transform:translateX(-50%)}
-.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+/* On top of the card, which fills the whole width on a phone, but clear of the name: up and down, the label stands on the side the card is leaving */
+.hintlabel{position:absolute;z-index:2;pointer-events:none;width:max-content;max-width:calc(100% - 28px);overflow-wrap:anywhere;font-weight:700;font-size:20px;padding:6px 14px;border-radius:10px;opacity:0;border:2px solid;background:var(--card)}
+.hintlabel.l{left:14px;top:14px} .hintlabel.r{right:14px;top:14px}
+.hintlabel.u{bottom:14px;left:50%;transform:translateX(-50%)} .hintlabel.d{top:14px;left:50%;transform:translateX(-50%)}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:8px;margin:8px 0}
 .legend .cell{border:1px solid var(--line);border-left-width:6px;border-radius:10px;padding:7px 10px;font-size:13px;background:var(--card);text-align:left}
 .legend button.cell{min-height:44px} .legend button.cell:hover:enabled{border-color:var(--accent)}
 .progress{height:8px;margin-top:8px;background:var(--line);border-radius:99px;overflow:hidden}
 .progress>div{height:100%;background:var(--accent);width:0%}
 .statbar{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:8px 0}
-.tiercard .note{font-size:14px;color:var(--muted);text-align:center;margin:12px 0 0;max-height:4.7em;overflow:hidden}
+/* set as a column: lines there's no room for go to a second one, out of sight, instead of being cut through the middle */
+.tiercard .note{font-size:14px;color:var(--muted);text-align:center;margin:12px 0 0;max-height:4.7em;overflow:hidden;columns:1;orphans:1;widows:1}
+#howto p{flex:1 1 280px}
+/* on a phone the card gets the height that's left, so that every pile is on the screen with it */
+@media (max-width:600px){
+  .wrap{padding-top:8px} .tiercard{padding:14px 18px} .hintlabel.l,.hintlabel.r{top:-30px}
+  .stage{height:clamp(230px,100svh - 320px,440px)} .stage:has(+.legend :nth-child(5)),.mx .stage{height:clamp(230px,100svh - 372px,440px)}
+}
+/* and on a short one the heading makes way for it. A screen reader still says it. */
+@media (max-width:600px) and (max-height:640px){
+  #triagehead{position:absolute;clip-path:inset(50%)}
+  .stage{height:max(230px,100svh - 274px)} .stage:has(+.legend :nth-child(5)),.mx .stage{height:max(230px,100svh - 326px)}
+}
 /* ---- lists / results ---- */
 .tick{display:flex;gap:9px;align-items:flex-start;margin:7px 0} .tick input{margin:5px 0 0;flex:none}
 .apply{border-left:6px solid var(--accent)} .apply h3{margin-top:14px} .pickscroll{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:2px 12px;margin-top:8px}
-summary{cursor:pointer;color:var(--accent)} details ul{margin:6px 0;padding-left:20px}
+summary{cursor:pointer;color:var(--accent);padding:2px 0} details ul{margin:6px 0;padding-left:20px}
 .tierblock{border-left:6px solid var(--line)}
 .entryline{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
 .entryline:last-child{border-bottom:0} .entryline>span:first-child{overflow-wrap:anywhere} .entryline button{padding:1px 8px;min-height:26px} #presetwhy:empty{display:none}
+#leftnote{margin:0} #savestate{margin:2px 0} #rankintro{border-left:6px solid var(--rust)}
+#kval{width:70px} #poolfilter{width:100%} .halves{align-items:flex-start} .halves>div{flex:1;min-width:260px}
 .ranknum{display:inline-block;min-width:26px;color:var(--rust);font-weight:700}
 /* ---- reorder ---- */
 .rlist{list-style:none;margin:8px 0;padding:0}
@@ -107,12 +119,13 @@ summary{cursor:pointer;color:var(--accent)} details ul{margin:6px 0;padding-left
 .modalback.open{display:flex}
 .modal{background:var(--card);border-radius:var(--radius);max-width:560px;width:100%;padding:20px;box-shadow:var(--shadow);max-height:85vh;overflow:auto}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);
-  font-size:14px;padding:10px 16px;border-radius:10px;display:none;z-index:50;box-shadow:var(--shadow);max-width:92vw}
+  font-size:14px;padding:10px 16px;border-radius:10px;display:none;z-index:50;box-shadow:var(--shadow);width:max-content;max-width:min(92vw,640px)}
 #toast button{margin-left:10px;background:transparent;border:1px solid var(--paper);color:var(--paper);padding:2px 10px;border-radius:8px}
 .kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:12px;background:var(--card)}
 /* ---- title bar, with the Maxfolio switch in it ---- */
 .bar{background:var(--bar);border-bottom:2px solid var(--edge);color:var(--brand);font-weight:700}
-.bar>div{max-width:880px;margin:0 auto;padding:4px 16px;display:flex;align-items:center;gap:7px}
+.bar>div{max-width:880px;margin:0 auto;padding:4px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+@media (max-width:350px){.bar>div{padding:4px 8px;gap:3px}}
 .bar svg{width:22px;height:22px;flex:none;color:var(--accent)} .bar span{font-weight:400}
 #mxswitch{display:inline-flex;align-items:center;gap:9px;border:0;background:none;padding:8px 4px;font-size:16px;font-weight:700;color:var(--accent)}
 #mxswitch i{position:relative;width:38px;height:20px;border:2px solid var(--edge);border-radius:99px;background:var(--card)}
@@ -127,7 +140,7 @@ body.mx{--ink:#111;--paper:#fff;--card:#fff;--muted:#3c3c3c;--line:#bbb;--brand:
 .mx .wrap,.mx .panel,.mx .tiercard,.mx .modal,.mx .wrap button{border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0}
 .mx .wrap button:not(.primary){background:#d7d7d9;color:#111} .mx .wrap button:active:enabled{border-color:#404040 #fff #fff #404040} .mx .wrap .cell{border-left-width:6px}
 .mx .tiercard::before{content:"People you may not know";position:absolute;inset:0 0 auto;padding:4px 8px;font-size:13px;font-weight:700}
-.mx .note{color:var(--ink)} .mx #renamebtn,.mx #screen-triage .progress{display:none}
+.mx .tiercard{padding-top:38px} .mx .note{color:var(--ink)} .mx #renamebtn,.mx #screen-triage .progress{display:none}
 .cols{display:flex;height:120px;border-bottom:1px solid var(--line);margin-top:4px;touch-action:pan-y} .cols div{flex:1;display:flex;align-items:flex-end;justify-content:center;padding:0 1px}
 .cols i{width:100%;max-width:24px;background:gray;border-radius:4px 4px 0 0} .cols .hot i{background:var(--accent)} .cols .at{background:var(--accent-soft)} .cols .at i{background:var(--ink)}
 .ticks{display:flex;margin-top:6px;font-size:12px;color:var(--muted)} .ticks span{flex:1;width:0;display:flex;justify-content:center;white-space:nowrap}
@@ -151,11 +164,11 @@ a{color:var(--accent)}
     <span class="badge" title="A Content-Security-Policy in this file stops this page from fetching or sending anything. Only the connector window can go online.">this page stays offline</span>
   </div>
 
-  <div id="resumebox" class="panel" style="display:none"></div>
+  <div id="resumebox" class="panel" hidden></div>
 
   <div class="panel">
     <h2>1 · Bring your people</h2>
-    <h3 style="margin-top:0">Connect an account</h3>
+    <h3 class="first">Connect an account</h3>
     <div class="row">
       <button data-connect="bluesky">Bluesky</button>
       <button data-connect="mastodon">Mastodon</button>
@@ -164,10 +177,10 @@ a{color:var(--accent)}
     <p class="muted small">Opens a second window that loads your lists. When you've finished swiping, that window makes the changes for you.</p>
     <h3>Or load an export file</h3>
     <p class="muted small">For Instagram, X, TikTok, LinkedIn, YouTube and Facebook. Winnow can't press the buttons there, so when you've finished swiping it takes you to each profile and keeps count.</p>
-    <div id="drop" class="drop" tabindex="0" role="button">
+    <button id="drop" class="drop" type="button">
       Drop files here, or click to browse. Export <b>ZIP</b>s work as they are; so do <b>JSON</b>, <b>CSV</b>, <b>JS</b>, <b>HTML</b>, <b>DOCX</b> and <b>TXT</b>.
-    </div>
-    <input id="fileinput" type="file" multiple hidden accept=".json,.csv,.zip,.docx,.txt,.js,.html">
+    </button>
+    <input id="fileinput" type="file" multiple hidden aria-label="Export files" accept=".json,.csv,.zip,.docx,.txt,.js,.html">
     <details class="small"><summary>Where do I get the file?</summary>
       <ul>
         <li><b>Instagram</b>: Settings → Accounts Center → Your information and permissions → Download your information. Choose JSON. HTML should work too.</li>
@@ -181,7 +194,7 @@ a{color:var(--accent)}
     </details>
     <h3>Or paste a list</h3>
     <textarea id="pastebox" aria-label="Names to add" placeholder="one @handle or profile link per line — bullets, numbering, and commas are fine"></textarea>
-    <div class="row" style="margin-top:8px">
+    <div class="row">
       <label>These are&nbsp;<select id="listrole"><option value="">a mix, or not sure</option><option value="following">people I follow</option><option value="followers">people who follow me</option></select></label>
       <label>on&nbsp;<select id="listplat"></select></label>
       <button id="pastebtn">Add pasted list</button>
@@ -201,7 +214,7 @@ a{color:var(--accent)}
         </select>
       </label>
       <label>Sort into&nbsp;<select id="presetsel"></select></label>
-      <label id="whowrap" style="display:none">Go through&nbsp;<select id="whosel"></select></label>
+      <label id="whowrap" hidden>Go through&nbsp;<select id="whosel"></select></label>
       <label title="First keep or set aside, then sort the keepers into tiers"><input type="checkbox" id="twopass"> Two-pass (rough sweep first)</label>
     </div>
     <div id="tierpreview" class="legend" role="group" aria-label="Your piles"></div>
@@ -226,7 +239,6 @@ a{color:var(--accent)}
       <button id="undobtn" title="Undo (Z)">↶ Undo</button>
       <button id="skipbtn" title="Skip to end (S)">Skip ⤳</button>
       <button id="sofarbtn">Results so far</button>
-      <button id="renamebtn" class="quiet">Rename piles</button>
     </div>
   </div>
   <div class="progress" aria-hidden="true"><div id="pbar"></div></div>
@@ -238,7 +250,8 @@ a{color:var(--accent)}
     <div class="hintlabel d" id="hint-d" aria-hidden="true"></div>
   </div>
   <div class="legend" id="legend"></div>
-  <p class="muted small">Swipe, tap a pile, or <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to sort · <span class="kbd">Space</span> or triple-tap = <span id="binhint">Set Aside</span> · <span class="kbd">Z</span> undo · <span class="kbd">S</span> skip. Nothing changes on your account while you sort.</p>
+  <div class="spread" id="howto"><p class="muted small">Swipe, tap a pile, or <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to sort · <span class="kbd">Space</span> or triple-tap = <span id="binhint">Set Aside</span> · <span class="kbd">Z</span> undo · <span class="kbd">S</span> skip. Nothing changes on your account while you sort.</p>
+    <button id="renamebtn" class="quiet">Rename piles</button></div>
 </section>
 
 <!-- RESULTS -->
@@ -255,16 +268,16 @@ a{color:var(--accent)}
     </div>
   </div>
   <div class="statbar" id="resstats"></div>
-  <p class="muted small" id="leftnote" style="margin:0"></p>
+  <p class="muted small" id="leftnote"></p>
   <div id="applybox"></div>
-  <div id="rankintro" class="panel" style="border-left:6px solid var(--rust)"></div>
+  <div id="rankintro" class="panel"></div>
   <div id="tierlists"></div>
   <div class="panel" id="binpanel"></div>
   <div class="panel">
     <div class="spread">
       <div>
         <h2 class="plain">Session</h2>
-        <p class="muted small" id="savestate" style="margin:2px 0"></p>
+        <p class="muted small" id="savestate"></p>
       </div>
       <div class="row">
         <button id="savebtn">Save on this device</button>
@@ -316,14 +329,14 @@ a{color:var(--accent)}
 <!-- TOP-K -->
 <section id="screen-topk" class="screen" aria-labelledby="topkhead">
   <h1 id="topkhead"></h1>
-  <p class="muted small">Pick your top <input id="kval" type="number" min="1" aria-label="How many people to pick" style="width:70px"> — everyone else simply stays unranked.</p>
-  <div class="row" style="align-items:flex-start">
-    <div style="flex:1;min-width:260px">
+  <p class="muted small">Pick your top <input id="kval" type="number" min="1" aria-label="How many people to pick"> — everyone else simply stays unranked.</p>
+  <div class="row halves">
+    <div>
       <h2>Pool</h2>
-      <input type="text" id="poolfilter" placeholder="filter…" aria-label="Filter by name" style="width:100%">
+      <input type="text" id="poolfilter" placeholder="filter…" aria-label="Filter by name">
       <ol class="rlist" id="pool"></ol>
     </div>
-    <div style="flex:1;min-width:260px">
+    <div>
       <h2>Your top picks (drag or keyboard to order)</h2>
       <ol class="rlist" id="picked"></ol>
     </div>
@@ -344,7 +357,7 @@ a{color:var(--accent)}
     <h2>When do you post?</h2>
     <p>This part is about you. Load your export from Instagram, X, Facebook, TikTok, LinkedIn, Reddit or Mastodon. Only the times are used, never the words, and nothing is kept.</p>
       <details class="small"><summary>Where do I get the file?</summary><p>It's the same export as for your lists: the steps are on Winnow's first screen. Ask for your posts too, as JSON where you can choose. LinkedIn: ask for the larger archive. Reddit: Settings → Privacy → Request a copy of your data. Mastodon: Preferences → Import and export → Request your archive.</p></details>
-    <button id="mxload">Choose a file</button><input id="mxfile" type="file" hidden accept=".zip,.json,.js,.csv">
+    <button id="mxload">Choose a file</button><input id="mxfile" type="file" hidden aria-label="Export file" accept=".zip,.json,.js,.csv">
     <div id="mxposts" aria-live="polite"></div>
   </div>
   <p class="muted small">Your own list is waiting behind the switch, and nothing you do here touches it. Nothing here is saved.</p>
@@ -1098,6 +1111,15 @@ function recordUndone(s, id, kind){
   forgetApplied(s, id, "follow"); forgetApplied(s, id, "unfollow");
   if ((kind === "follow") !== listed) recordApplied(s, id, kind);
 }
+/* The connector says what became of one change. Answers whether that changed anything here: its window may still be busy with a list you've since put away. */
+function takeResult(s, d){
+  const at = String(d.key || "").indexOf(":"), id = String(d.key).slice(at + 1);
+  if (d.session !== s.startedAt || at < 0 || !s.byId.has(id) || !KINDS.includes(d.kind)) return false;
+  if (d.status === "gone") recordApplied(s, id, "gone");
+  else if (d.status === "done" || d.status === "already") (d.type === "undone" ? recordUndone : recordApplied)(s, id, d.kind);
+  else return false;
+  return true;
+}
 
 /* ---------- Maxfolio: made-up people to practise on, and the tricks a feed plays on you ---------- */
 /* on = what is counted, at = how many times before the trick is named. It only ever names something you just did. */
@@ -1426,6 +1448,7 @@ const el = (tag, attrs, ...kids) => {
   const n = document.createElement(tag);
   if (attrs) for (const [k, v] of Object.entries(attrs)){
     if (k === "class") n.className = v;
+    else if (k === "style") n.style.cssText = v;             // as an attribute the policy would refuse it
     else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
     else if (v != null) n.setAttribute(k, v);
   }
@@ -1565,7 +1588,7 @@ function refreshStartState(){
     const n = k ? all.filter((e) => overlapOf(e) === k).length : all.length;
     if (!k || (both && n)) sel.append(el("option", { value: k, selected: k === was ? "" : null }, t + " (" + n.toLocaleString() + ")"));
   }
-  $("#whowrap").style.display = both ? "" : "none";
+  $("#whowrap").hidden = !both;
   const n = whoToSort().length;
   $("#startbtn").disabled = n === 0;
   $("#startcount").textContent = n ? people(n) + " ready" : "";
@@ -1622,7 +1645,6 @@ async function handleFile(file){
 }
 const drop = $("#drop");
 onClick("#drop", () => $("#fileinput").click());
-drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); $("#fileinput").click(); } });
 $("#fileinput").addEventListener("change", async (e) => { for (const f of e.target.files) await handleFile(f); e.target.value = ""; });
 /* anywhere on the start screen will do. On other screens a file does nothing, so the browser never opens it and leaves */
 for (const ev of ["dragover", "dragleave", "drop"]) addEventListener(ev, async (e) => {
@@ -1680,10 +1702,7 @@ function gotPeople(d){
 }
 let redraw = 0;
 function gotResult(d){
-  const s = real(), at = String(d.key || "").indexOf(":"), id = String(d.key).slice(at + 1);
-  if (d.session !== s.startedAt || at < 0 || !s.byId.has(id) || !KINDS.includes(d.kind)) return;      // that window may still be busy with a list you've since put away
-  if (d.status === "gone") recordApplied(s, id, "gone");
-  else if (d.status === "done" || d.status === "already") (d.type === "undone" ? recordUndone : recordApplied)(s, id, d.kind);
+  if (!takeResult(real(), d)) return;
   dirty = true; persistThrottled(); clearTimeout(redraw);
   redraw = setTimeout(() => { if ($("#screen-results").classList.contains("active")) drawResults(); }, 250);
 }
@@ -1711,8 +1730,8 @@ async function checkResume(){
   const box = $("#resumebox");
   const mode = $("#modesel").value;
   const data = await store.get("session:" + mode);
-  if (!data){ box.style.display = "none"; return; }
-  box.style.display = "block"; box.innerHTML = "";
+  if (!data){ box.hidden = true; return; }
+  box.hidden = false; box.innerHTML = "";
   const when = data.lastDecisionAt ? new Date(data.lastDecisionAt).toLocaleString() : "earlier";
   box.append(
     el("div", { class: "spread" },
@@ -2580,8 +2599,8 @@ fillPresets();
 refreshStartState();
 checkResume();
 maybeOnboard();
-/* a page opened from a file can't be installed, and asking for the manifest there would only put an error in the console */
-if (LOCAL) $('link[rel="manifest"]').remove();
+/* Not in the page's head, where every browser would ask for it straight away: opened from a file, Winnow can't be installed, and asking only puts an error in the console */
+if (!LOCAL) document.head.append(el("link", { rel: "manifest", href: "manifest.webmanifest" }));
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")){
   const had = navigator.serviceWorker.controller;              // nobody was in charge on a first visit, so that one says nothing
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) toast("Winnow was updated.", () => location.reload(), "Reload"); });

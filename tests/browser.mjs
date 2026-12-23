@@ -58,7 +58,7 @@ async function finish(error){
   if (ws && ws.readyState === 1) send("Browser.close").catch(() => {});
   for (let i = 0; i < 40 && child.exitCode === null; i++) await pause(100);
   /* on Windows, stopping only the first process would leave the others running */
-  if (child.exitCode === null) process.platform === "win32" ? spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }) : child.kill("SIGKILL");
+  if (child.exitCode === null) process.platform === "win32" ? spawnSync(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }) : child.kill("SIGKILL");
   server.close();
   for (let i = 0; i < 20; i++){ await pause(250); try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch (e){} }      // Windows lets go of the files a moment later
   console.log("\n  " + passed + " passed · " + failed + " failed");
@@ -122,16 +122,22 @@ async function key(k){ for (const type of ["rawKeyDown", "keyUp"]) await cmd("In
 /* a key that should bring up the next card, or the next pair */
 async function next(k, sel, screen){ const was = await words(sel); await key(k); await see("document.querySelector('#screen-" + screen + ".active') === null || document.querySelector(" + JSON.stringify(sel) + ").innerText !== " + JSON.stringify(was)); }
 
-/* everything a screen reader can land on needs a name it can say; axe-core knows the rest of the rules a machine can check */
+/* Everything a screen reader can land on needs a name it can say. 320 pixels is a small phone, and also what 400 % zoom leaves of a laptop:
+   nobody should have to scroll sideways there (WCAG 1.4.10). axe-core knows the rest of the rules a machine can check. */
 async function sweep(where){
   const { nodes } = await cmd("Accessibility.getFullAXTree");
   const bare = nodes.filter((n) => !n.ignored && /^(button|textbox|spinbutton|combobox|checkbox|switch|link|heading|image|dialog|DisclosureTriangle)$/.test(n.role?.value) && !(n.name?.value || "").trim()).map((n) => n.role.value);
   ok(!bare.length, where + ": everything has a name", bare);
+  const usual = await ev("innerWidth");
+  await cmd("Emulation.setDeviceMetricsOverride", { width: 320, height: 640, deviceScaleFactor: 1, mobile: false }); await see("innerWidth === 320");
+  const over = await ev("[document.documentElement, ...document.querySelectorAll('.modal')].filter((e) => e.scrollWidth > e.clientWidth).flatMap((e) => [e.scrollWidth + ' pixels in ' + e.clientWidth, ...[...e.querySelectorAll('*')].filter((x) => x.offsetParent && x.getBoundingClientRect().right > e.getBoundingClientRect().left + e.clientWidth + 1).slice(0, 4).map((x) => x.id || x.className || x.tagName)])");
+  await cmd("Emulation.clearDeviceMetricsOverride"); await see("innerWidth === " + usual);
+  ok(!over.length, where + ": fits a screen 320 pixels wide", over);
   if (!axe) return;
   if (!(await ev("typeof axe === 'object'"))) await ev(axe + "\n;0");
   for (const scheme of ["light", "dark"]){
     await look(scheme);
-    const found = await ev("axe.run(document, { preload: false, resultTypes: ['violations'] }).then((r) => r.violations.map((v) => v.id + ' (' + v.impact + '): ' + v.nodes.slice(0, 4).map((n) => n.target.join(' ')).join(' | ')))");
+    const found = await ev("axe.run(document, { preload: false, resultTypes: ['violations'], rules: { 'target-size': { enabled: true } } }).then((r) => r.violations.map((v) => v.id + ' (' + v.impact + '): ' + v.nodes.slice(0, 4).map((n) => n.target.join(' ')).join(' | ')))");
     ok(!found.length, where + ", " + scheme + ": nothing for axe-core to report", found);
   }
 }
@@ -161,6 +167,8 @@ try {
   const first = requests.slice(from), outside = first.filter((r) => !r.url.startsWith(site));
   ok(first.some((r) => r.by === "page") && first.some((r) => r.by === "service_worker"), "requests are counted, the service worker's too (" + first.length + ")", first);
   ok(!outside.length, "every one of them asks for Winnow's own files", outside);
+  const app = await cmd("Page.getAppManifest");
+  ok(app.url === site + "manifest.webmanifest" && !app.errors.length, "here the browser finds the manifest, and no mistakes in it", app);
   await sweep("Welcome"); await key("Escape"); await sweep("Start screen");
 
   console.log("\n== A whole session ==");
@@ -168,7 +176,21 @@ try {
   await click("#helpbtn"); await see("document.querySelector('#modalback.open')"); await sweep("Help"); await key("Escape");
   await click("#demobtn");
   await ev("(() => { const s = document.querySelector('#presetsel'); s.value = 'dunbar'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  const edges = await ev("[...document.querySelectorAll('#tierpreview .cell')].map((c) => getComputedStyle(c).borderLeftColor)");
+  ok(edges.length === 5 && new Set(edges).size === 5, "five piles, each with its own colour", edges);
   await click("#startbtn"); await showing("triage"); await sweep("Cards");
+  /* on a phone the card fills the screen's width. Hold it to the right, look, and bring it back. */
+  await cmd("Emulation.setDeviceMetricsOverride", { width: 375, height: 553, deviceScaleFactor: 1, mobile: false }); await see("innerWidth === 375");
+  const below = await ev("(() => { scrollTo(0, 0); return [...document.querySelectorAll('#legend button')].filter((b) => b.getBoundingClientRect().bottom > innerHeight).map((b) => b.innerText); })()");
+  ok(!below.length, "on a small phone the card and all five piles are on the screen together", below);
+  const card = await ev("(() => { scrollTo(0, 0); const r = document.querySelector('.tiercard').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height * 0.7 }; })()");
+  const hold = (type, by) => cmd("Input.dispatchMouseEvent", { type, x: card.x + by, y: card.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+  await hold("mousePressed", 0); for (const by of [40, 80, 150]) await hold("mouseMoved", by);
+  const label = await ev("(() => { const e = document.querySelector('#hint-r'), r = e.getBoundingClientRect(); e.style.pointerEvents = 'auto'; const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); e.style.pointerEvents = ''; return top === e && r.right <= innerWidth && getComputedStyle(e).opacity === '1' ? e.innerText : 'hidden behind ' + (top && top.className); })()");
+  for (const by of [80, 0]) await hold("mouseMoved", by); await hold("mouseReleased", 0);
+  await cmd("Emulation.clearDeviceMetricsOverride"); await see("innerWidth !== 375");
+  ok(label === "Active", "while you drag a card you can read where it would go", label);
+  ok(/^0 \/ 120/.test(await words("#statbar")), "and bringing it back sorts nobody", await words("#statbar"));
   for (let i = 0; i < 120; i++){
     await next(i < 8 ? "ArrowLeft" : i < 28 ? "ArrowUp" : i < 90 ? "ArrowRight" : " ", "#statbar", "triage"); if (i !== 49) continue;
     await see("document.querySelector('#modalback.open')"); await sweep("The question about saving");
@@ -185,7 +207,7 @@ try {
   await click("#reodone"); await showing("results");
 
   await click("=Rank"); await click("=Quick duels"); await showing("duel"); await sweep("Duels");
-  let choices = 0; for (; await ev("!!document.querySelector('#screen-duel.active')"); choices++) await next(choices % 3 ? "ArrowLeft" : "ArrowRight", ".duelpair", "duel");
+  let choices = 0; while (await ev("!!document.querySelector('#screen-duel.active')")) await next(choices++ % 3 ? "ArrowLeft" : "ArrowRight", ".duelpair", "duel");
   ok(choices > 19 && choices <= 69, "20 people ordered in " + choices + " choices, never more than 69");
 
   await click("=Rank"); await showing("topk"); await click("=＋ pick"); await click("=＋ pick"); await sweep("Top picks");
@@ -207,6 +229,7 @@ try {
   const refused = (code) => ev("new Promise((done) => { addEventListener('securitypolicyviolation', (e) => done(e.effectiveDirective), { once: true }); " + code + "; setTimeout(() => done('nothing stopped it'), 3000); })");
   ok(await refused("fetch('https://example.com/').catch(() => {})") === "connect-src", "a request to somewhere else is refused");
   ok(await refused("const s = document.createElement('script'); s.textContent = 'window.gotIn = 1'; document.head.append(s)") === "script-src-elem" && !(await ev("window.gotIn")), "so is a script that isn't Winnow's own");
+  ok(await refused("const s = document.createElement('style'); s.textContent = 'body { opacity: 0 }'; document.head.append(s)") === "style-src-elem" && await ev("getComputedStyle(document.body).opacity") === "1", "and so are foreign styles");
   errors.length = 0;
 
   console.log("\n== The connector, on its own ==");

@@ -8,6 +8,7 @@
 | `REPO_REFERENCE.md` | 200 GitHub repositories worth knowing for the roadmap and for forks |
 | `RELEASING.md` | The checklist for a release, and what to look after between releases |
 | `adr/` | The decisions, one per file |
+| `demo.gif` | The moving picture in the main README, recorded from the app itself with its made-up people |
 
 ## Where the app isn't what the documents say
 

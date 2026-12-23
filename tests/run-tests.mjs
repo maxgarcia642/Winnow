@@ -5,6 +5,7 @@
 "use strict";
 import fs from "node:fs";
 import path from "node:path";
+import { compileFunction } from "node:vm";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { PAGES, inspect } from "../scripts/csp-hash.mjs";
@@ -18,16 +19,16 @@ const CORE = m[1];
 
 /* evaluate the core in this scope */
 const sandbox = {};
-const factory = new Function(CORE + `
+const factory = compileFunction(CORE + `
   return { WINNOW_VERSION, mulberry32, clamp, arrayMove, csvEscape, makeEntry, mergeEntries, overlapOf,
            parsePaste, csvRows, parseCSV, parseInstagramJSON, parseInstagramHTML, roleFromFilename,
            zipHasSupport, zipEntries, zipExtract, docxTextFromXml, makeFixture, PRESETS, CADENCES,
            SessionEngine, worstInsertCost, expectedInsertCost, worstCaseTotal, expectedTotal,
            DuelRun, duelConsistent, RANK_THRESHOLDS, rankMethodsFor, exportCSV, exportJSON, importWinnowJSON,
            safeHref, PLATFORMS, KINDS, verbOf, stepsFor, profileUrl, profileFromUrl, nameOf, wrapPoints, withPlatform, EXPORT_FILE, parseExport, fixMeta,
-           peopleFromConnector, relationOf, buildPlan, recordApplied, recordUndone, linkFor, makeStore,
+           peopleFromConnector, relationOf, buildPlan, recordApplied, recordUndone, takeResult, linkFor, makeStore,
            PATTERNS, Meter, dealPeople, countsFor, POST_FILE, postTimes, postStats };
-`);
+`, [], { filename: "index.html", lineOffset: html.slice(0, html.indexOf(CORE)).split("\n").length - 1 });      // so an error names the page's own line
 const W = factory();
 
 let pass = 0, fail = 0;
@@ -634,6 +635,13 @@ section("Orders, undo and pace");
   W.recordApplied(p, "bluesky:mine", "unfollow"); W.recordUndone(p, "bluesky:mine", "follow");
   W.recordApplied(p, "bluesky:fan", "follow"); W.recordUndone(p, "bluesky:fan", "unfollow");
   ok(now("mine") && clean("mine") && !now("fan") && clean("fan"), "undoing a run puts things back as the list had them");
+  /* what the connector reports back, one change at a time */
+  p.applied = {}; const says = (more) => W.takeResult(p, Object.assign({ type: "result", session: p.startedAt, key: "unfollow:bluesky:mine", kind: "unfollow", status: "done" }, more));
+  ok(!says({ session: p.startedAt - 1 }) && !says({ session: 0 }) && !says({ session: undefined }) && !Object.keys(p.applied).length, "a result for a list you've put away isn't written into this one");
+  ok(!says({ key: "unfollow:bluesky:nobody" }) && !says({ key: "bluesky" }) && !says({ key: undefined }) && !says({ kind: "block" }) && !says({ status: "failed" }) && !Object.keys(p.applied).length, "nor is one about nobody on it, a change Winnow doesn't know, or one that failed");
+  ok(says() && p.applied["bluesky:mine"].unfollow > 0 && says({ type: "undone", kind: "follow" }) && !p.applied["bluesky:mine"], "one that's yours is, and taking it back clears it");
+  ok(says({ status: "already" }) && p.applied["bluesky:mine"].unfollow > 0 && says({ status: "gone" }) && p.applied["bluesky:mine"].gone > 0, "so are 'it was like that already' and 'the account is gone'");
+  p.applied = {};
   W.recordApplied(p, "bluesky:mine", "unfollow"); W.recordApplied(p, "bluesky:mine", "follow"); W.recordUndone(p, "bluesky:mine", "unfollow");
   ok(!now("mine") && p.applied["bluesky:mine"].unfollow > 0, "and undoing the second of two runs goes back to after the first");
 
@@ -649,7 +657,7 @@ section("Orders, undo and pace");
 section("Service worker");
 {
   const src = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8"), on = {}, gone = [], names = ["winnow-v" + W.WINNOW_VERSION + " /Winnow/", "winnow-v1.0.0-rc.2", "winnow-v1.0.9 /Winnow/", "winnow-v1.0.9 /other/", "notes-v1"];
-  new Function("self", "caches", src)({ addEventListener: (k, fn) => { on[k] = fn; }, registration: { scope: "https://me.example/Winnow/" }, location: { origin: "https://me.example" }, clients: { claim(){} } },
+  compileFunction(src, ["self", "caches"], { filename: "sw.js" })({ addEventListener: (k, fn) => { on[k] = fn; }, registration: { scope: "https://me.example/Winnow/" }, location: { origin: "https://me.example" }, clients: { claim(){} } },
     { keys: async () => names, delete: async (k) => { gone.push(k); } });
   let done; on.activate({ waitUntil: (p) => { done = p; } }); await done;
   ok(gone.join() === "winnow-v1.0.0-rc.2,winnow-v1.0.9 /Winnow/", "an update clears out this copy's old files, and nothing that belongs to another page");
@@ -710,7 +718,7 @@ section("Maxfolio: the Normalcy Meter");
   ok(P.every(p => p.name && p.felt && p.how && p.but && /\(\d{4}\)/.test(p.src)), "each says what you did, how it works, what's fair to say against that, and who found it");
   const m = new W.Meter(); m.n = { people: 39, jobs: 3 };
   const got = [m.count(["people", "jobs"]), m.count(["people"]), m.count(["people"]), m.count(["people"])].map(t => t && t.id);
-  ok(got.slice(0, 3).sort().join() === "credential-theatre,infinite-scroll,social-comparison" && got[3] === null, "when several are due they come one at a time");
+  ok(["credential-theatre", "infinite-scroll", "social-comparison"].every((id) => got.indexOf(id) >= 0) && got[3] === null, "when several are due they come one at a time");
   const said = [0, 1, 4, 8].map(n => { const v = new W.Meter(); v.seen = P.slice(0, n).map(p => p.id); return v.verdict(); });
   ok(/haven't tripped/.test(said[0]) && /1 of 8/.test(said[1]) && /4 of 8. None of them were hidden/.test(said[2]) && /8 of 8. Every one was labelled/.test(said[3]), "the verdict follows the count");
   const c = (e, pile) => W.countsFor(e, pile).join();
@@ -751,10 +759,12 @@ section("Content-Security-Policy");
   const zipped = PAGES.reduce((n, p) => n + gzipSync(fs.readFileSync(path.join(__dirname, "..", p))).length, 0);
   ok(zipped < 150000, "both pages together fit the plan's budget of 150 KB gzipped (" + (zipped / 1000).toFixed(1) + " KB)");
   ok(!/connect-src/.test(html.slice(0, 1500)) && !/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\b/.test(html.slice(html.indexOf("<script>"))), "index.html has no way to use the network, and no code that tries");
+  ok(!/<link[^>]*manifest/.test(html), "and it doesn't ask for its manifest before the script knows whether it's on a web address");
   for (const page of PAGES){
     const r = inspect(page);
-    ok(r.ok, page + " allows only its own script, by hash");
-    ok(!/script-src[^;"]*'unsafe-inline'/.test(r.raw), page + " has no 'unsafe-inline' for scripts");
+    ok(r.ok, page + " allows only its own script and its own styles, by hash");
+    ok(["<script>", "<style>"].every((tag) => !inspect(page, r.raw.replace(tag, tag + " ")).ok), "and one more space in either would be noticed");
+    ok(!/'unsafe-/.test(r.raw) && !/\sstyle=["']|setAttribute\(["']style/.test(r.raw), page + " has no 'unsafe-inline', and no style attributes, which would need it");
     ok(!/\.(inner|outer)HTML\s*\+?=(?!=)(?!\s*"";)|insertAdjacentHTML|document\.write/.test(r.raw), page + " never turns text into markup");
   }
 }

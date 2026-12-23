@@ -2,12 +2,14 @@
    Nothing here touches the network. Called by run-tests.mjs. */
 import fs from "node:fs";
 import { createHash } from "node:crypto";
+import { compileFunction } from "node:vm";
 
 const html = fs.readFileSync(new URL("../connect.html", import.meta.url), "utf8");
 const block = /\/\* ===CONNECT-CORE-START===[\s\S]*?\*\/([\s\S]*?)\/\* ===CONNECT-CORE-END=== \*\//.exec(html);
-export const C = new Function(block[1] + `
+export const C = compileFunction(block[1] + `
   return { CONNECT_VERSION, clean, htmlToText, waitFor, nextLink, sha256url, newDpopKey, dpopSend, bskyHandle, didDocUrl, bskyClient, bskyAllows,
-           makeBluesky, mastoHandle, makeMastodon, ghLogin, makeGitHub, GH_NEW_TOKEN, BSKY_SCOPE, checkPlan, undoItems, Runner };`)();
+           makeBluesky, mastoHandle, makeMastodon, ghLogin, makeGitHub, GH_NEW_TOKEN, BSKY_SCOPE, checkPlan, undoItems, Runner };`,
+  [], { filename: "connect.html", lineOffset: html.slice(0, html.indexOf(block[1])).split("\n").length - 1 })();      // so an error names the page's own line
 
 const reply = (status, body, headers) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
 /* routes: "METHOD host/path" → (request) => Response. A request to anywhere else fails like a dead connection. */
