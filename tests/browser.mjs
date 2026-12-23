@@ -168,6 +168,18 @@ async function sweep(where){
   }
 }
 
+/* What a screen reader is given to say: the text in the live regions, as the browser passes it on. The last thing heard comes back either way. */
+async function hears(...parts){
+  let said = "";
+  await until("it to be said", async () => {
+    const { nodes } = await cmd("Accessibility.getFullAXTree"), by = new Map(nodes.map((n) => [n.nodeId, n]));
+    const text = (n) => !n ? "" : n.role?.value === "StaticText" ? n.name?.value || "" : (n.childIds || []).map((id) => text(by.get(id))).join("");
+    said = nodes.filter((n) => !n.ignored && n.properties?.some((p) => p.name === "live" && p.value.value === "polite")).map(text).join(" | ");
+    return parts.every((p) => said.includes(p));
+  }, 3000).catch(() => {});
+  return { all: parts.every((p) => said.includes(p)), said, parts };
+}
+
 /* Every phone has a font of its own, and the font decides how many lines things take. "mobile" because a phone's scroll bar takes no room.
    The screen stays 375 pixels wide afterwards. */
 async function smallPhones(what){
@@ -229,7 +241,9 @@ try {
   await cmd("Emulation.clearDeviceMetricsOverride"); await see("innerWidth !== 375");
   ok(label === "Active", "while you drag a card you can read where it would go", label);
   ok(/^0 \/ 120/.test(await words("#statbar")), "and bringing it back sorts nobody", await words("#statbar"));
+  const one = await words(".tiercard .uname");
   for (let i = 0; i < 120; i++){
+    if (i === 1){ const h = await hears(one + " → ", " · 1 of 120. Next: " + await words(".tiercard .uname")); ok(h.all, "a screen reader hears where someone went, and who is next", h); }
     await next(i < 8 ? "ArrowLeft" : i < 28 ? "ArrowUp" : i < 90 ? "ArrowRight" : " ", "#statbar", "triage"); if (i !== 49) continue;
     await see("document.querySelector('#modalback.open')"); await sweep("The question about saving");
     await key("ArrowRight"); await see("!document.querySelector('#modalback.open')");
@@ -242,9 +256,18 @@ try {
   await click("#reolist li:nth-child(1) .step:nth-of-type(2)");
   const after = await ev(names);
   ok(after[0] === before[1] && after[1] === before[0], "↓ moves the first one down a place", after);
+  /* the same without seeing it: grab, move, change your mind, then do it after all */
+  const n = after.length, steps = []; await ev("document.querySelector('#reolist .handle').focus()");
+  for (const [k, ...says] of [[" ", " grabbed. Position 1 of " + n], ["ArrowDown", ", position 2 of " + n], ["Escape", "Move cancelled. ", " back at position 1."]]){ await key(k); steps.push(await hears(after[0], ...says)); }
+  ok(steps.every((h) => h.all), "ordering by keyboard: a screen reader hears the grab, the move and the way back", steps.filter((h) => !h.all));
+  ok((await ev(names)).join() === after.join(), "and Escape puts everyone back", await ev(names));
+  for (const k of [" ", "ArrowDown", "ArrowDown", " "]) await key(k);
+  const drop = await hears(after[0], " dropped at position 3 of " + n), now = await ev(names);
+  ok(drop.all && now[2] === after[0] && now[0] === after[1], "dropping two places further down is said, and done", [drop, now]);
   await click("#reodone"); await showing("results");
 
   await click("=Rank"); await click("=Quick duels"); await showing("duel"); await sweep("Duels");
+  const two = await hears("Left: " + await words("#duel-a bdi"), "Right: " + await words("#duel-b bdi"), " placed."); ok(two.all, "in a duel it hears both names, and how far you are", two);
   let choices = 0; const duel = () => next(choices++ % 3 ? "ArrowLeft" : "ArrowRight", ".duelpair", "duel"), most = async () => (await words("#duelprog")).match(/at most (\d+)/)[1];
   while (choices < 12) await duel();
   const left = await most(); await click("#duelstop"); await showing("results"); await click("=Carry on duels"); await showing("duel");

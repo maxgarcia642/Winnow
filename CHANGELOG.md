@@ -28,7 +28,7 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - Saving over a different saved session asks first.
 - The test suite now checks the plan's size budget, 150 KB gzipped. Both pages together use 81 KB of it.
 - Long piles show 200 people at a time, with a button for the rest.
-- A second test, `tests/browser.mjs`, goes through a whole session in a real browser and fails if a single request is made. Then it connects a made-up account, checks that only the changes you picked are sent, and loads made-up export files. GitHub runs both tests on every pull request, plus axe-core's accessibility rules.
+- A second test, `tests/browser.mjs`, goes through a whole session in a real browser and fails if a single request is made. Then it connects a made-up account, checks that only the changes you picked are sent, and loads made-up export files. It also listens to what a screen reader is given to say. GitHub runs both tests on every pull request, plus axe-core's accessibility rules.
 
 **Fixed**
 - Demo people kept only one of their followers/following marks when lists were merged.
