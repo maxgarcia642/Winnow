@@ -5,6 +5,7 @@
 "use strict";
 import fs from "node:fs";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { PAGES, inspect } from "../scripts/csp-hash.mjs";
 import { C, connectorTests } from "./connector.mjs";
@@ -24,7 +25,8 @@ const factory = new Function(CORE + `
            SessionEngine, worstInsertCost, expectedInsertCost, worstCaseTotal, expectedTotal,
            DuelRun, duelConsistent, RANK_THRESHOLDS, rankMethodsFor, exportCSV, exportJSON, importWinnowJSON,
            safeHref, PLATFORMS, KINDS, verbOf, stepsFor, profileUrl, profileFromUrl, nameOf, wrapPoints, withPlatform, EXPORT_FILE, parseExport, fixMeta,
-           peopleFromConnector, relationOf, buildPlan, recordApplied, forgetApplied };
+           peopleFromConnector, relationOf, buildPlan, recordApplied, forgetApplied,
+           PATTERNS, Meter, dealPeople, countsFor, POST_FILE, postTimes, postStats };
 `);
 const W = factory();
 
@@ -463,12 +465,69 @@ section("Lists from the connector window");
   ok(W.peopleFromConnector(Object.assign({}, msg, { platform: "instagram" })) === null && W.peopleFromConnector(Object.assign({}, msg, { account: null })) === null && W.peopleFromConnector(null) === null, "anything without a known platform and account is ignored");
 }
 
+/* ---------------- Maxfolio ---------------- */
+section("Maxfolio: made-up people");
+{
+  const deal = (seed, n, from) => W.dealPeople(W.mulberry32(seed), n, from), a = deal(1, 60, 0), more = deal(2, 20, 60), star = a.filter(e => e.star);
+  ok(JSON.stringify(a) === JSON.stringify(deal(1, 60, 0)) && JSON.stringify(a) !== JSON.stringify(deal(2, 60, 0)), "one seed always deals the same people, another seed deals others");
+  ok(new Set(a.concat(more).map(e => e.id)).size === 80, "nobody shares an id, however long it goes on");
+  ok(a.every(e => e.username && e.job && e.note && e.pay && !e.platform && !e.href && !e.rid && !e.sources.length), "nobody has a platform, a link or an account, so there's nothing a swipe could change");
+  ok(star.length === 12 && star.every(e => e.username === "SentientToaster7" && !e.bait) && new Set(star.slice(0, 6).map(e => e.note)).size === 6 && star[6].note === star[0].note, "every fifth card is the same toaster, with a six-part story");
+  const bait = a.filter(e => e.bait).length;
+  ok(bait > 8 && bait < 30, "some posts are bait, most aren't (" + bait + " of 60)");
+  const s = new W.SessionEngine().init(a.slice(0, 5), W.PRESETS.maxfolio); s.assign("t2"); s.add(more.slice(0, 3));
+  ok(s.demo && s.layout === "swipe" && s.remaining() === 7 && s.byId.get("mx60") === more[0] && s.queue.at(-1) === "mx62", "more people can join the back of the queue");
+  ok(s.undo() && s.remaining() === 8 && s.current().id === "mx0", "and undo still works after they did");
+}
+
+section("Maxfolio: the Normalcy Meter");
+{
+  const P = W.PATTERNS;
+  const wrong = P.filter(p => { const m = new W.Meter(), hits = []; for (let i = 1; i <= 100; i++){ const t = m.count([p.on]); if (t && t.id === p.id) hits.push(i); } return hits.join() !== String(p.at); });
+  ok(P.length === 8 && !wrong.length, "each of the eight is caught once, at its own count" + (wrong.length ? " — " + wrong.map(p => p.id) : ""));
+  ok(P.every(p => p.name && p.felt && p.how && p.but && /\(\d{4}\)/.test(p.src)), "each says what you did, how it works, what's fair to say against that, and who found it");
+  const m = new W.Meter(); m.n = { people: 39, jobs: 3 };
+  const got = [m.count(["people", "jobs"]), m.count(["people"]), m.count(["people"]), m.count(["people"])].map(t => t && t.id);
+  ok(got.slice(0, 3).sort().join() === "credential-theatre,infinite-scroll,social-comparison" && got[3] === null, "when several are due they come one at a time");
+  const said = [0, 1, 4, 8].map(n => { const v = new W.Meter(); v.seen = P.slice(0, n).map(p => p.id); return v.verdict(); });
+  ok(/haven't tripped/.test(said[0]) && /1 of 8/.test(said[1]) && /4 of 8. None of them were hidden/.test(said[2]) && /8 of 8. Every one was labelled/.test(said[3]), "the verdict follows the count");
+  const c = (e, pile) => W.countsFor(e, pile).join();
+  ok(c({}, "t1") === "people" && c({}, "t2") === "people,jobs" && c({}, "t3") === "people,posts" && c({}, null) === "people,refreshes" && c({ star: true }, "bin") === "people,creator", "each kind of swipe counts towards its own trick");
+  ok(c({ bait: true }, "t1") === "people,bait" && c({ bait: true }, "bin") === "people" && c({ bait: true }, null) === "people,refreshes", "passing on bait, or asking for someone else, isn't taking it");
+}
+
+section("Maxfolio: when you post");
+{
+  const T = "2023-05-06T07:08", sec = Date.UTC(2023, 4, 6, 7, 8) / 1000, words = "never read";
+  const at = (name, data) => W.postTimes(name, typeof data === "string" ? data : JSON.stringify(data)).map(t => new Date(t).toISOString().slice(0, 16)).join();
+  const wrong = Object.entries({
+    X: at("data/tweets.js", "window.YTD.tweets.part0 = " + JSON.stringify([{ tweet: { full_text: words, created_at: "Sat May 06 07:08:00 +0000 2023" } }])),
+    "X, ending in a semicolon": at("data/tweets.js", "window.YTD.tweets.part0 = " + JSON.stringify([{ tweet: { full_text: words, created_at: "Sat May 06 07:08:00 +0000 2023" } }]) + ";\n"),
+    Instagram: at("content/posts_1.json", [{ media: [{ creation_timestamp: sec }, { creation_timestamp: sec + 90 }], title: words }]),
+    "Instagram, several pictures": at("content/posts_1.json", [{ creation_timestamp: sec, media: [{ creation_timestamp: sec - 9000 }, { creation_timestamp: sec - 9000 }] }]),
+    Facebook: at("posts/your_posts_1.json", [{ timestamp: sec, data: [{ post: words }] }]),
+    TikTok: at("user_data_tiktok.json", { Activity: { "Video Browsing History": { VideoList: [{ Date: "2022-01-01 00:00:00" }] } }, Video: { Videos: { VideoList: [{ Date: "2023-05-06 07:08:00" }] } } }),
+    "TikTok, newer": at("user_data_tiktok.json", { "Your Activity": { "Watch History": { VideoList: [{ Date: "2022-01-01 00:00:00" }] } }, Post: { Posts: { VideoList: [{ Date: "2023-05-06 07:08:00" }] } } }),
+    Mastodon: at("outbox.json", { type: "OrderedCollection", orderedItems: [{ type: "Create", published: T + ":00Z", object: { content: words, published: "2020-01-01T00:00:00Z" } }] }),
+    Reddit: at("posts.csv", "id,permalink,date,body\nabc,/r/x,2023-05-06 07:08:00 UTC,\"never, read\""),
+    LinkedIn: at("Shares.csv", 'Date,ShareLink,ShareCommentary\n2023-05-06 07:08:00,https://x.example,"never\n read"')
+  }).filter(([, got]) => got !== T);
+  ok(!wrong.length, "one time per post from seven platforms, and never what you watched" + (wrong.length ? " — " + JSON.stringify(wrong) : ""));
+  ok(at("posts_1.json", [{ creation_timestamp: 5 }, { creation_timestamp: 9e9 }, { creation_timestamp: "soon" }, null, "x", {}]) === "" && at("a.csv", "id,name\n1,x") === "", "times that can't be real are left out");
+  ok(["data/tweets.js", "data/tweets-part1.js", "data/tweet.js", "x/content/posts_1.json", "posts/your_posts__check_ins__photos_and_videos_1.json", "user_data_tiktok.json", "outbox.json", "posts.csv", "comments.csv", "Shares.csv"].every(n => W.POST_FILE.test(n))
+    && !["data/direct-messages.js", "messages/inbox/a/message_1.json", "data/like.js", "saved_posts.csv", "Connections.csv", "data/deleted-tweets.js"].some(n => W.POST_FILE.test(n)), "inside a ZIP, only your own posts are opened: no messages, likes or saves");
+  const s = W.postStats([new Date(2019, 0, 5, 3, 30), new Date(2019, 5, 5, 4, 59), new Date(2022, 1, 1, 5, 0)].map(Number));
+  ok(s.n === 3 && s.night === 2 && s.hours[3] === 1 && s.hours[4] === 1 && s.hours[5] === 1 && s.hours.length === 24, "midnight to 5 am ends at 4:59");
+  ok(JSON.stringify(s.years) === '[["2019",2],["2020",0],["2021",0],["2022",1]]' && s.from < s.to, "years you didn't post show up as empty, not missing");
+}
+
 await connectorTests(ok, section);
 
 section("Content-Security-Policy");
 {
   ok(C.CONNECT_VERSION === W.WINNOW_VERSION && fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8").includes('"winnow-v' + W.WINNOW_VERSION + '"'), "all three files carry version " + W.WINNOW_VERSION);
-  ok(Buffer.byteLength(html) < 150000, "index.html is under ADR-001's 150 KB (" + Math.round(Buffer.byteLength(html) / 1000) + " KB)");
+  const zipped = PAGES.reduce((n, p) => n + gzipSync(fs.readFileSync(path.join(__dirname, "..", p))).length, 0);
+  ok(zipped < 150000, "both pages together fit the plan's budget of 150 KB gzipped (" + (zipped / 1000).toFixed(1) + " KB)");
   ok(!/connect-src/.test(html.slice(0, 1500)) && !/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\b/.test(html.slice(html.indexOf("<script>"))), "index.html has no way to use the network, and no code that tries");
   for (const page of PAGES){
     const r = inspect(page);

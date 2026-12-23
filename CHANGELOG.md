@@ -5,6 +5,9 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 
 **New**
 - **Connect Bluesky, Mastodon or GitHub.** A second window (`connect.html`) loads who you follow and who follows you, and after you've swiped it makes the changes: unfollow, follow back, and remove followers on Mastodon. You see the full list first. You can stop, carry on and undo. Sign-ins are held in memory and forgotten when the window closes.
+- **Maxfolio, behind a switch** ([ADR-005](docs/adr/ADR-005-maxfolio.md)). Flip it in the title bar and practise on people who don't exist, in a parody network that uses eight real tricks and tells you each time one catches you. The Normalcy Meter keeps count. Flip it back and you're where you left off; your own list isn't touched.
+- **When do you post?** In Maxfolio, load an export to see the hours and years you post. Only the times are read.
+- **A new look**, taken from the logo: grey, teal and a title bar, in light and dark, with a new icon. The app is now called "Winnow with Maxfolio".
 - **A guide for everywhere else.** For Instagram, X, TikTok, Threads, LinkedIn, Facebook, YouTube, Reddit and Twitch, Winnow opens each profile, copies the name, says which button to press and keeps count.
 - **Quick sweep**, now the default: keep, let go, follow back, not sure. Circles are still there.
 - **Go through only some people**, such as those who don't follow you back.
@@ -17,6 +20,7 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - In the two-pass rough sweep, → now means keep and ← means set aside, the same way round as the quick sweep.
 - `index.html` still can't go online. Its script is now allowed by hash instead of `'unsafe-inline'`, so run `node scripts/csp-hash.mjs --write` after editing it.
 - Saving over a different saved session asks first.
+- The test suite now checks the plan's size budget, 150 KB gzipped. Both pages together use 68 KB of it.
 
 **Fixed**
 - Demo people kept only one of their followers/following marks when lists were merged.
@@ -31,6 +35,8 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - Names that look like formulas could run in a spreadsheet after a CSV export.
 - Links that weren't http or https were kept on import.
 - The welcome came back on every visit if you closed it with Escape.
+- After "Start over", loading a Winnow file replaced the session you had saved.
+- A file dropped next to the drop box made the browser open it and leave the page. Now you can drop it anywhere on the start screen.
 - On narrow phones the start screen was wider than the screen once people were loaded.
 
 ## Unreleased (build guide, 2026-11-24)

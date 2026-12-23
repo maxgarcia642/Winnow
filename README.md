@@ -1,4 +1,4 @@
-# Winnow
+# Winnow with Maxfolio
 
 **Keep the signal. Let the noise settle — gently.** Load the people you follow and the people who follow you, and go through them one card at a time: right to keep, left to let go. Then Winnow makes the changes on your account, or walks you through them where only you can press the button. Nothing changes until you've seen the full list and said so.
 
@@ -8,7 +8,7 @@ Want more than keep or let go? Sort people into circles you name yourself, and r
 
 ## Try it in 10 seconds
 
-Open `index.html`. That's the install. Click **"try the demo"** for 120 fictional people and take the full loop for a spin.
+Open `index.html`. That's the install. Click **"try the demo"** for 120 fictional people and take the full loop for a spin. Or flip the **Maxfolio** switch in the title bar and practise on people who don't exist.
 
 ## What it can do on each platform
 
@@ -41,6 +41,16 @@ Press Bluesky, Mastodon or GitHub on the start screen. A second window opens.
    - *Bluesky*: one click if Winnow is on a web address. From a file on your computer, use an app password, which can do more than change follows, so delete it afterwards.
 4. **Check the list** and press the button. Changes go out one at a time, at the pace the platform allows. You can stop at any point, carry on, and undo follows and unfollows.
 5. **Disconnect.** Sign-ins are only ever held in memory. Closing the window forgets them.
+
+## Maxfolio: practise on people who don't exist
+
+The switch in the title bar turns Winnow into Maxfolio, a parody of a professional network from an older web. Same cards, same keys, nobody real. Connect, pass, take their job, or post about how humbled you were to meet them.
+
+It uses eight tricks that real networks use, such as streaks, bait and a list with no end. When one catches you, Maxfolio stops and tells you what it was, how it works, what's fair to say against that, and which research it comes from. The **Normalcy Meter** keeps count. It counts tricks in a parody app; it isn't a diagnosis of anything.
+
+One part is about you. **When do you post?** reads your export from Instagram, X, Facebook, TikTok, LinkedIn, Reddit or Mastodon and shows the hours and years you post. It reads the times, never the words, and keeps nothing.
+
+Flip the switch back and you're on the card you left. Your own list is never touched, and nothing in Maxfolio is saved.
 
 ## Why “Winnow”
 
@@ -79,15 +89,15 @@ If you opt in to saving, your session is stored in this browser's local database
 
 ## Keyboard reference
 
-| Key | Quick sweep | Circles |
-|---|---|---|
-| → | keep | tier 3 |
-| ← | let go | tier 1 |
-| ↑ | follow back | tier 2 |
-| ↓ | not sure | tier 4 |
-| Space | let go | set aside (kept) |
+| Key | Quick sweep | Circles | Maxfolio |
+|---|---|---|---|
+| → | keep | tier 3 | connect |
+| ← | let go | tier 1 | pass |
+| ↑ | follow back | tier 2 | take their job |
+| ↓ | not sure | tier 4 | post about it |
+| Space | let go | set aside (kept) | pass |
 
-**Z** undoes, **S** skips to the end. In ranking lists: Tab to a ⇅ handle, Space to grab, ↑↓ to move, Space to drop, Esc to cancel, or type a number in the "move to" box. In duels: ← left card, → right card, Z undo.
+**Z** undoes, **S** skips to the end (in Maxfolio it asks for someone else). In ranking lists: Tab to a ⇅ handle, Space to grab, ↑↓ to move, Space to drop, Esc to cancel, or type a number in the "move to" box. In duels: ← left card, → right card, Z undo.
 
 ## Deploy your own
 
@@ -103,7 +113,7 @@ After editing the script in either page, run `node scripts/csp-hash.mjs --write`
 node tests/run-tests.mjs
 ```
 
-Zero-dependency. The suite extracts the logic **verbatim from `index.html` and `connect.html`** — the tests exercise exactly what ships. They cover the parsers (including malformed-input accounting), the session engine (undo/skip/bin/restore, two-pass, serialize/restore), the ranking mathematics against the documented worst-case table, duel bounds at n=12/30/50, the **anytime-stop consistency property at every possible stop point**, estimate accuracy (±10%), tier-size routing, export fidelity (rank column, tier-then-rank ordering, bin always null), and lossless JSON re-import. The connector runs against make-believe Bluesky, Mastodon and GitHub servers that check signatures, expire sign-ins, ask for pauses and refuse the wrong person.
+Zero-dependency. The suite extracts the logic **verbatim from `index.html` and `connect.html`** — the tests exercise exactly what ships. They cover the parsers (including malformed-input accounting), the session engine (undo/skip/bin/restore, two-pass, serialize/restore), the ranking mathematics against the documented worst-case table, duel bounds at n=12/30/50, the **anytime-stop consistency property at every possible stop point**, estimate accuracy (±10%), tier-size routing, export fidelity (rank column, tier-then-rank ordering, bin always null), and lossless JSON re-import. Maxfolio's people, its meter and the post times from seven platforms are covered too. The connector runs against make-believe Bluesky, Mastodon and GitHub servers that check signatures, expire sign-ins, ask for pauses and refuse the wrong person.
 
 Re-check that every repository in the reference list still exists (needs only git, no token):
 
@@ -115,6 +125,7 @@ node scripts/verify-repo-links.mjs
 
 Automated checks pass; these gate items require live humans/devices and remain open by design:
 - Connect a real account on each of Bluesky, Mastodon and GitHub, and apply one small change. The tests use make-believe servers.
+- Load a real export from each platform. The export steps and layouts for Facebook, YouTube Takeout and Mastodon, and the post times behind "When do you post?", were written without real files to check against.
 - First-ten-cards protocol with two first-time users (zero instruction)
 - Device matrix pass (iOS Safari gestures, Android, VoiceOver + NVDA + JAWS on the reorder flow)
 - The 30-minute benchmark on a real 1,000-entry export, at least one run on mobile
@@ -123,7 +134,11 @@ Automated checks pass; these gate items require live humans/devices and remain o
 
 This tool is the artifact of a 57-page research paper and a 56-page project management plan (both in `docs/`, next to `docs/REPO_REFERENCE.md`, a verified list of 200 GitHub repositories for the roadmap and for forks). `docs/Winnow-Build-Guide.docx` explains how to build the app step by step, with tested fixes for twelve findings in rc.2. Those documents predate the connector; where they say Winnow never signs in to a platform, ADR-004 is the current decision.
 
-Architecture decisions are recorded in `docs/adr/`. Three worth knowing: the app has **no dependencies and no build step** so the privacy claim stays auditable by reading (ADR-001), the duel flow is binary insertion with a human comparator, bounded by the comparison mathematics in the plan's Section 7.2 (ADR-003), and everything that goes online lives in its own page (ADR-004).
+Architecture decisions are recorded in `docs/adr/`. Four worth knowing: the app has **no dependencies and no build step** so the privacy claim stays auditable by reading (ADR-001), the duel flow is binary insertion with a human comparator, bounded by the comparison mathematics in the plan's Section 7.2 (ADR-003), everything that goes online lives in its own page (ADR-004), and Maxfolio is a switch inside the app, not a second one (ADR-005).
+
+## Credits
+
+[Maxfolio](https://github.com/maxgarcia642/maxfolio-networking-parody) began as an app of its own, and there's a lot more in it than fits here. Its look in this version is inspired by [98.css](https://github.com/jdan/98.css) and [7.css](https://github.com/khang-nd/7.css), both MIT. The styles themselves are written from scratch.
 
 ## License
 

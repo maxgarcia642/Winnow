@@ -3,52 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-hSMkRMIMbb0qejsf/JF9tGl/juKcc5/9Xk2s546A5R8auiXRvFBzt+kI+P1QNSW/'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Winnow — keep the signal, gently</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-Rqm72YC6lQS302YfVvdJHMml3pY9c3hvQeylvZfObDLIAZPyeuq/gwZcN83awKoO'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Winnow with Maxfolio</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#234A35">
+<meta name="theme-color" content="#d7d7d9">
 <style>
 :root{
-  --ink:#22271f; --paper:#faf8f4; --card:#ffffff; --muted:#6b7266; --line:#e4e0d6;
-  --accent:#234A35; --accent-soft:#e7efe9; --rust:#8C4A2F; --rust-soft:#f3e7e0;
-  --t1:#234A35; --t2:#3d6b8c; --t3:#8C4A2F; --t4:#6b5a8c; --bin:#5b5f57;
-  --radius:14px; --shadow:0 10px 30px rgba(34,39,31,.10), 0 2px 8px rgba(34,39,31,.08);
-  --font:Georgia, 'Times New Roman', serif; --font-ui:'Segoe UI', system-ui, Arial, sans-serif;
+  --ink:#2b2f34; --paper:#f3f5f5; --card:#fff; --muted:#565d64; --line:#d3d8da; --brand:#4f5259; --bar:#d7d7d9; --edge:#676a6d;
+  --accent:#09646b; --on:#fff; --accent-soft:#e3f1f2; --rust:#9a3f2b; --rust-soft:#f6e6e1;
+  --t1:#09646b; --t2:#7a3fb5; --t3:#9a5200; --t4:#c02a62; --bin:#5f666c;
+  --radius:10px; --shadow:0 10px 30px rgba(43,47,52,.12), 0 2px 8px rgba(43,47,52,.08);
+  --font:'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
 }
 @media (prefers-color-scheme: dark){
-  :root{ --ink:#e8e6df; --paper:#191c17; --card:#22261f; --muted:#9aa093; --line:#343a30;
-    --accent:#7fb695; --accent-soft:#243428; --rust:#d08a68; --rust-soft:#3a2a22; --bin:#8a8f83; }
+  :root{ --ink:#e7eaec; --paper:#14181a; --card:#1c2022; --muted:#a6aeb4; --line:#3a4145; --brand:#dfe3e6; --bar:#2b3034; --edge:#7b858f;
+    --accent:#62c6ce; --on:#0c1c1e; --accent-soft:#17343a; --rust:#e6a184; --rust-soft:#3a2620; --t1:#3fa9b2; --t2:#9a78e0; --t3:#c9821f; --t4:#e0608f; --bin:#a6aeb4; }
 }
 *{box-sizing:border-box} html,body{margin:0;padding:0}
 body{background:var(--paper);color:var(--ink);font-family:var(--font);line-height:1.55;-webkit-tap-highlight-color:transparent}
-button,input,select,textarea{font-family:var(--font-ui);font-size:15px;color:inherit}
+button,input,select,textarea{font-family:inherit;font-size:15px;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px}
 button:hover{border-color:var(--accent)}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
 button.quiet{background:transparent;border-color:transparent;color:var(--muted);text-decoration:underline}
 button.danger{color:var(--rust);border-color:var(--rust)}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible,[tabindex]:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--rust);outline-offset:2px}
 .wrap{max-width:880px;margin:0 auto;padding:20px 16px 60px}
-h1{font-family:var(--font-ui);font-weight:700;font-size:30px;margin:.2em 0;color:var(--accent)}
-h2{font-family:var(--font-ui);font-size:20px;margin:1.2em 0 .4em;color:var(--accent)}
-h3{font-family:var(--font-ui);font-size:16px;margin:1em 0 .3em;color:var(--rust)}
+h1{font-size:22px;line-height:1.25;margin:.2em 0;color:var(--brand)}
+#appname,#mxhead{font-size:28px}
+h2{font-size:20px;margin:0 0 .4em;color:var(--accent)}
+h3{font-size:16px;margin:1em 0 .3em;color:var(--brand)}
 p{margin:.5em 0} .muted{color:var(--muted);font-size:14px} .small{font-size:13px}
 .screen{display:none} .screen.active{display:block}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .spread{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.04)}
-.badge{display:inline-block;font-family:var(--font-ui);font-size:12px;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
-.badge.rust{background:var(--rust-soft);color:var(--rust)}
-.tag{font-family:var(--font-ui);font-size:12px;color:var(--muted)}
+.badge{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
+.badge.rust{background:var(--rust-soft);color:var(--rust)} .badge:empty{display:none}
+.tag{font-size:12px;color:var(--muted)}
 hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 textarea{width:100%;min-height:110px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
 input[type=text],input[type=number],select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
 select,label{max-width:100%}
 .drop{border:2px dashed var(--line);border-radius:var(--radius);padding:22px;text-align:center;color:var(--muted);transition:border-color .15s}
 .drop.over{border-color:var(--accent);color:var(--accent)}
-.filelist{font-family:var(--font-ui);font-size:13px}
+.filelist{font-size:13px}
 .err{color:var(--rust)} .ok{color:var(--accent)}
 .visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* ---- triage ---- */
@@ -58,32 +59,32 @@ select,label{max-width:100%}
   padding:22px;user-select:none;cursor:grab;will-change:transform}
 .tiercard.dragging{cursor:grabbing;transition:none}
 .tiercard.animate{transition:transform .18s ease, opacity .18s ease}
-.tiercard .uname{font-family:var(--font-ui);font-weight:700;font-size:clamp(21px,4.6vw,29px);line-height:1.3;max-width:100%;overflow-wrap:anywhere;text-align:center}
+.tiercard .uname{font-weight:700;font-size:clamp(21px,4.6vw,29px);line-height:1.3;max-width:100%;overflow-wrap:anywhere;text-align:center}
 .tiercard .dname{color:var(--muted);margin-top:6px;text-align:center}
 .tiercard .meta{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.hintlabel{position:absolute;font-family:var(--font-ui);font-weight:700;font-size:20px;padding:6px 14px;border-radius:10px;opacity:0;border:2px solid;background:var(--card)}
+.hintlabel{position:absolute;font-weight:700;font-size:20px;padding:6px 14px;border-radius:10px;opacity:0;border:2px solid;background:var(--card)}
 .hintlabel.l{left:14px;top:50%;transform:translateY(-50%)}
 .hintlabel.r{right:14px;top:50%;transform:translateY(-50%)}
 .hintlabel.u{top:14px;left:50%;transform:translateX(-50%)}
 .hintlabel.d{bottom:14px;left:50%;transform:translateX(-50%)}
 .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
-.legend .cell{border:1px solid var(--line);border-left-width:6px;border-radius:10px;padding:7px 10px;font-family:var(--font-ui);font-size:13px;background:var(--card);text-align:left}
+.legend .cell{border:1px solid var(--line);border-left-width:6px;border-radius:10px;padding:7px 10px;font-size:13px;background:var(--card);text-align:left}
 .legend button.cell{min-height:44px} .legend button.cell:hover:enabled{border-color:var(--accent)}
-.progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.progress{height:8px;margin-top:8px;background:var(--line);border-radius:99px;overflow:hidden}
 .progress>div{height:100%;background:var(--accent);width:0%}
-.statbar{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--font-ui);font-size:13px;color:var(--muted);margin:8px 0}
+.statbar{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:8px 0}
 .tiercard .note{font-size:14px;color:var(--muted);text-align:center;margin:12px 0 0;max-height:4.7em;overflow:hidden}
 /* ---- lists / results ---- */
-.tick{display:flex;gap:9px;align-items:flex-start;margin:7px 0;font-family:var(--font-ui)} .tick input{margin:5px 0 0;flex:none}
+.tick{display:flex;gap:9px;align-items:flex-start;margin:7px 0} .tick input{margin:5px 0 0;flex:none}
 .apply{border-left:6px solid var(--accent)} .apply h3{margin-top:14px} .pickscroll{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:2px 12px;margin-top:8px}
-summary{cursor:pointer;color:var(--accent);font-family:var(--font-ui)} details ul{margin:6px 0;padding-left:20px}
+summary{cursor:pointer;color:var(--accent)} details ul{margin:6px 0;padding-left:20px}
 .tierblock{border-left:6px solid var(--line)}
-.entryline{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-family:var(--font-ui);font-size:14px}
+.entryline{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
 .entryline:last-child{border-bottom:0}
 .ranknum{display:inline-block;min-width:26px;color:var(--rust);font-weight:700}
 /* ---- reorder ---- */
 .rlist{list-style:none;margin:8px 0;padding:0}
-.rlist li{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-family:var(--font-ui)}
+.rlist li{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}
 .rlist li.dragging{opacity:.45}
 .rlist li.grabbed{border-color:var(--rust);box-shadow:0 0 0 2px var(--rust-soft)}
 .rlist .handle{cursor:grab;border:0;background:transparent;font-size:17px;padding:2px 6px;touch-action:none}
@@ -95,34 +96,59 @@ summary{cursor:pointer;color:var(--accent);font-family:var(--font-ui)} details u
 /* ---- duel ---- */
 .duelpair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
 .duelcard{background:var(--card);border:2px solid var(--line);border-radius:16px;min-height:170px;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;padding:16px;font-family:var(--font-ui);font-weight:700;font-size:20px;word-break:break-all;text-align:center;box-shadow:var(--shadow)}
+  align-items:center;justify-content:center;padding:16px;font-weight:700;font-size:20px;word-break:break-all;text-align:center;box-shadow:var(--shadow)}
 .duelcard:hover{border-color:var(--accent)}
 /* ---- modal / toast ---- */
-.modalback{position:fixed;inset:0;background:rgba(20,24,18,.55);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+.modalback{position:fixed;inset:0;background:rgba(20,24,28,.55);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
 .modalback.open{display:flex}
 .modal{background:var(--card);border-radius:var(--radius);max-width:560px;width:100%;padding:20px;box-shadow:var(--shadow);max-height:85vh;overflow:auto}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);font-family:var(--font-ui);
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);
   font-size:14px;padding:10px 16px;border-radius:10px;display:none;z-index:50;box-shadow:var(--shadow);max-width:92vw}
 #toast button{margin-left:10px;background:transparent;border:1px solid var(--paper);color:var(--paper);padding:2px 10px;border-radius:8px}
-.kbd{font-family:var(--font-ui);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:12px;background:var(--card)}
-footer{margin-top:34px;color:var(--muted);font-size:13px;font-family:var(--font-ui)}
+.kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:12px;background:var(--card)}
+/* ---- title bar, with the Maxfolio switch in it ---- */
+.bar{background:var(--bar);border-bottom:2px solid var(--edge);color:var(--brand);font-weight:700}
+.bar>div{max-width:880px;margin:0 auto;padding:4px 16px;display:flex;align-items:center;gap:7px}
+.bar svg{width:22px;height:22px;flex:none;color:var(--accent)} .bar span{font-weight:400}
+#mxswitch{display:inline-flex;align-items:center;gap:9px;border:0;background:none;padding:8px 4px;font-size:16px;font-weight:700;color:var(--accent)}
+#mxswitch i{position:relative;width:38px;height:20px;border:2px solid var(--edge);border-radius:99px;background:var(--card)}
+#mxswitch i::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:99px;background:var(--edge);transition:transform .15s}
+#mxswitch[aria-checked=true] i::after{transform:translateX(18px);background:var(--accent)}
+/* ---- Maxfolio: a parody of an older web, after 98.css and 7.css. Always light. ---- */
+body.mx{--ink:#111;--paper:#fff;--card:#fff;--muted:#3c3c3c;--line:#bbb;--brand:#111;--edge:#404040;--accent:#004ea1;--on:#fff;--accent-soft:#dbe7f6;--rust:#8a1c0e;--rust-soft:#f7dfda;
+  --t1:#004ea1;--t2:#a61e6e;--t3:#8a5a00;--bin:#444;--radius:0;--shadow:3px 3px 0 rgba(0,0,0,.35);--font:Tahoma,Verdana,Geneva,sans-serif;background:teal}
+.mx .bar,.mx .tiercard::before{background:linear-gradient(90deg,#004ea1,#2477c9);color:#fff} .mx .bar svg,.mx #mxswitch{color:#fff}
+.mx .wrap{background:#c3c3c3;margin:14px auto;padding-bottom:20px}
+.mx .wrap,.mx .panel,.mx .tiercard,.mx .modal,.mx .wrap button{border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0}
+.mx .wrap button:not(.primary){background:#d7d7d9;color:#111} .mx .wrap button:active:enabled{border-color:#404040 #fff #fff #404040} .mx .wrap .cell{border-left-width:6px}
+.mx .tiercard::before{content:"People you may not know";position:absolute;inset:0 0 auto;padding:4px 8px;font-size:13px;font-weight:700}
+.mx .note{color:var(--ink)} .mx #renamebtn,.mx #screen-triage .progress{display:none}
+.cols{display:flex;height:120px;border-bottom:1px solid var(--line);margin-top:4px;touch-action:pan-y} .cols div{flex:1;display:flex;align-items:flex-end;justify-content:center;padding:0 1px}
+.cols i{width:100%;max-width:24px;background:gray;border-radius:4px 4px 0 0} .cols .hot i{background:var(--accent)} .cols .at{background:var(--accent-soft)} .cols .at i{background:var(--ink)}
+.ticks{display:flex;margin-top:6px;font-size:12px;color:var(--muted)} .ticks span{flex:1;width:0;display:flex;justify-content:center;white-space:nowrap}
+td,th{text-align:right;padding:1px 14px 1px 0;font-variant-numeric:tabular-nums}
+footer{margin-top:34px;color:var(--muted);font-size:13px}
 a{color:var(--accent)}
 </style>
 </head>
 <body>
+<header class="bar"><div>
+  <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 2h13v10.5h-13zM1.5 14h17v4.2h-17zM11.5 16.1h1.6m1.4 0h1.4"/><path d="M5.8 4.3h8.4v5.9H5.8z" fill="currentColor"/></svg>
+  WINNOW <span>with</span> <button id="mxswitch" role="switch" aria-checked="false" title="A parody network to practise on. Nobody in it is real.">Maxfolio<i></i></button>
+</div></header>
 <div class="wrap">
 
-<!-- ============ LANDING ============ -->
+<!-- LANDING -->
 <section id="screen-landing" class="screen active" aria-labelledby="appname">
   <div class="spread">
-    <div><h1 id="appname">Winnow</h1><p class="muted" style="margin-top:-6px">A decade of follows, winnowed — the people who matter, in circles you choose, and no one thrown to the wind. Your lists stay in this browser. A change is only ever sent to the platform it's for.</p></div>
+    <div><h1 id="appname">Keep the signal, gently</h1><p class="muted">A decade of follows, winnowed — the people who matter, in circles you choose, and no one thrown to the wind. Your lists stay in this browser. A change is only ever sent to the platform it's for. New to this? Flip the Maxfolio switch up top and practise on people who don't exist.</p></div>
     <span class="badge" title="A Content-Security-Policy in this file stops this page from fetching or sending anything. Only the connector window can go online.">this page stays offline</span>
   </div>
 
   <div id="resumebox" class="panel" style="display:none"></div>
 
   <div class="panel">
-    <h2 style="margin-top:0">1 · Bring your people</h2>
+    <h2>1 · Bring your people</h2>
     <h3 style="margin-top:0">Connect an account</h3>
     <div class="row">
       <button data-connect="bluesky">Bluesky</button>
@@ -160,7 +186,7 @@ a{color:var(--accent)}
   </div>
 
   <div class="panel">
-    <h2 style="margin-top:0">2 · Choose how to sort</h2>
+    <h2>2 · Choose how to sort</h2>
     <div class="row">
       <label>Mode&nbsp;
         <select id="modesel">
@@ -185,10 +211,10 @@ a{color:var(--accent)}
   </footer>
 </section>
 
-<!-- ============ TRIAGE ============ -->
+<!-- TRIAGE -->
 <section id="screen-triage" class="screen" aria-labelledby="triagehead">
   <div class="spread">
-    <h1 id="triagehead" style="font-size:22px">Triage</h1>
+    <h1 id="triagehead">Triage</h1>
     <div class="row">
       <button id="undobtn" title="Undo (Z)">↶ Undo</button>
       <button id="skipbtn" title="Skip to end (S)">Skip ⤳</button>
@@ -208,10 +234,10 @@ a{color:var(--accent)}
   <p class="muted small">Swipe, tap a pile, or <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to sort · <span class="kbd">Space</span> or triple-tap = <span id="binhint">Set Aside</span> · <span class="kbd">Z</span> undo · <span class="kbd">S</span> skip. Nothing changes on your account while you sort.</p>
 </section>
 
-<!-- ============ RESULTS ============ -->
+<!-- RESULTS -->
 <section id="screen-results" class="screen" aria-labelledby="reshead">
   <div class="spread">
-    <h1 id="reshead" style="font-size:24px">Winnowed.</h1>
+    <h1 id="reshead">Winnowed.</h1>
     <div class="row">
       <button id="morebtn" class="primary"></button>
       <button id="dlcsv">Download CSV</button>
@@ -227,7 +253,7 @@ a{color:var(--accent)}
   <div class="panel">
     <div class="spread">
       <div>
-        <b style="font-family:var(--font-ui)">Session</b>
+        <b>Session</b>
         <p class="muted small" id="savestate" style="margin:2px 0"></p>
       </div>
       <div class="row">
@@ -239,16 +265,16 @@ a{color:var(--accent)}
   </div>
 </section>
 
-<!-- ============ GUIDED ============ -->
+<!-- GUIDED -->
 <section id="screen-guided" class="screen" aria-labelledby="guidehead">
-  <h1 id="guidehead" style="font-size:22px"></h1>
+  <h1 id="guidehead"></h1>
   <div class="progress" aria-hidden="true"><div id="guidebar"></div></div>
   <div class="panel apply" id="guidecard"></div>
 </section>
 
-<!-- ============ REORDER ============ -->
+<!-- REORDER -->
 <section id="screen-reorder" class="screen" aria-labelledby="reohead">
-  <h1 id="reohead" style="font-size:22px"></h1>
+  <h1 id="reohead"></h1>
   <p class="muted small" id="reosub"></p>
   <ol class="rlist" id="reolist"></ol>
   <div class="row">
@@ -258,9 +284,9 @@ a{color:var(--accent)}
   <p class="muted small">Keyboard: <span class="kbd">Tab</span> to a handle, <span class="kbd">Space</span> grab, <span class="kbd">↑</span><span class="kbd">↓</span> move, <span class="kbd">Space</span> drop, <span class="kbd">Esc</span> cancel — or use each row's “move to…” box.</p>
 </section>
 
-<!-- ============ DUEL ============ -->
+<!-- DUEL -->
 <section id="screen-duel" class="screen" aria-labelledby="duelhead">
-  <h1 id="duelhead" style="font-size:22px">Who's closer?</h1>
+  <h1 id="duelhead">Who's closer?</h1>
   <div class="statbar"><span id="duelprog"></span></div>
   <div class="progress" aria-hidden="true"><div id="duelbar"></div></div>
   <div class="duelpair">
@@ -275,9 +301,9 @@ a{color:var(--accent)}
   <p class="muted small"><span class="kbd">←</span> left · <span class="kbd">→</span> right · stopping early keeps a valid partial order.</p>
 </section>
 
-<!-- ============ TOP-K ============ -->
+<!-- TOP-K -->
 <section id="screen-topk" class="screen" aria-labelledby="topkhead">
-  <h1 id="topkhead" style="font-size:22px"></h1>
+  <h1 id="topkhead"></h1>
   <p class="muted small">Pick your top <input id="kval" type="number" min="1" style="width:70px"> — everyone else simply stays unranked. That's the honest design for a tier this size.</p>
   <div class="row" style="align-items:flex-start">
     <div style="flex:1;min-width:260px">
@@ -296,6 +322,21 @@ a{color:var(--accent)}
   </div>
 </section>
 
+<!-- MAXFOLIO -->
+<section id="screen-maxfolio" class="screen" aria-labelledby="mxhead">
+  <h1 id="mxhead">Maxfolio</h1>
+  <p>The professional network where nobody exists. Everything here is fictional. The mechanisms are not: when one catches you, Maxfolio stops and tells you what it was.</p>
+  <div class="row"><button id="mxdeal" class="primary">Meet people you may not know →</button><span id="mxstreak" class="badge rust"></span></div>
+  <div class="panel" id="mxmeter"></div>
+  <div class="panel">
+    <h2>When do you post?</h2>
+    <p>This part is about you. Load your export from Instagram, X, Facebook, TikTok, LinkedIn, Reddit or Mastodon. Only the times are read, never the words, and nothing is kept.</p>
+    <button id="mxload">Choose a file</button><input id="mxfile" type="file" class="visually-hidden" tabindex="-1" aria-hidden="true" accept=".zip,.json,.js,.csv">
+    <div id="mxposts" aria-live="polite"></div>
+  </div>
+  <p class="muted small">Your own list is waiting behind the switch, and nothing you do here touches it. Nothing here is saved.</p>
+</section>
+
 <!-- overlays -->
 <div class="modalback" id="modalback"><div class="modal" id="modalbody" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
@@ -304,9 +345,7 @@ a{color:var(--accent)}
 </div>
 <script>
 "use strict";
-/* =================================================================== */
 /* ===CORE-START===  pure logic · no DOM · extracted & run by tests    */
-/* =================================================================== */
 const WINNOW_VERSION = "1.1.0-rc.1";
 
 /* ---------- utils ---------- */
@@ -563,8 +602,9 @@ function readInto(platform, rows, toEntry){
 }
 const unreadable = (platform, reason) => ({ entries: [], errors: [{ line: 0, reason }], total: 0, role: "", platform });
 /* X: "window.YTD.following.part0 = [...]". It's data dressed as a script, so cut the script part off and never run it. */
+const xData = (t) => JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
 function parseXArchive(text){
-  let d; try { d = JSON.parse(text.slice(text.indexOf("["))); } catch (e){ return unreadable("x", "this doesn't look like X's follower.js or following.js"); }
+  let d; try { d = xData(text); } catch (e){ return unreadable("x", "this doesn't look like X's follower.js or following.js"); }
   return readInto("x", d, (it) => {
     const w = it && (it.follower || it.following);
     return w && /^\d+$/.test(w.accountId) ? makeEntry(w.accountId, { platform: "x", rid: w.accountId, href: w.userLink, sources: [it.follower ? "followers" : "following"] }) : null;
@@ -737,6 +777,7 @@ const PRESETS = {
   professional:{ label: "Professional networking", mode: "professional",
     tiers: [ { key: "t1", name: "Strategic" }, { key: "t2", name: "Active" }, { key: "t3", name: "Bridging-Dormant" }, { key: "t4", name: "Aspirational" } ], binName: "Not Relevant" }
 };
+PRESETS.maxfolio = { mode: "maxfolio", layout: "swipe", demo: true, binName: "Pass", tiers: [ { key: "t1", name: "Connect" }, { key: "t2", name: "Take their job" }, { key: "t3", name: "Post about it" } ] };
 const CADENCES = ["", "weekly", "monthly", "quarterly", "annual"];
 
 /* ---------- session engine (FR-5..FR-8, FR-16) ---------- */
@@ -784,6 +825,7 @@ class SessionEngine {
     this.startedAt = Date.now();
     return this;
   }
+  add(list){ for (const e of list){ this.entries.push(e); this.byId.set(e.id, e); this.queue.push(e.id); } }
   tierByKey(k){ return this.tiers.find(t => t.key === k) || null; }
   current(){ return this.cursor < this.queue.length ? this.byId.get(this.queue[this.cursor]) : null; }
   remaining(){ return Math.max(0, this.queue.length - this.cursor); }
@@ -824,10 +866,6 @@ class SessionEngine {
       else delete this.assignments[a.id];
       this.cursor = a.cursorBefore;
       this.decisions = Math.max(0, this.decisions - 1);
-      // undoing back across a phase boundary
-      if (this.phase === "full" && this.twoPass && this._binaryUndoBarrier != null && this.undoStack.length < this._binaryUndoBarrier){
-        /* not supported: keep it simple — barrier prevents this (see _maybeAdvancePhase) */
-      }
     } else if (a.kind === "skip"){
       const li = this.queue.lastIndexOf(a.id);
       if (li >= 0){ this.queue.splice(li, 1); this.queue.splice(a.fromIndex, 0, a.id); }
@@ -847,7 +885,6 @@ class SessionEngine {
       this.keepPool = [];
       this.cursor = 0;
       this.undoStack = [];        // clean barrier: no cross-phase undo
-      this._binaryUndoBarrier = 0;
     }
   }
   done(){ return this.phase === "full" && this.cursor >= this.queue.length; }
@@ -897,7 +934,7 @@ class SessionEngine {
     const el = (this.lastDecisionAt && this.firstDecisionAt) ? (this.lastDecisionAt - this.firstDecisionAt) : 0;
     const mins = el / 60000;
     const pace = mins > 0.05 ? this.decisions / mins : 0;
-    const rem = this.remaining() + (this.phase === "binary" ? 0 : 0);
+    const rem = this.remaining();
     const projMin = pace > 0 ? rem / pace : null;
     return { decisions: this.decisions, elapsedMs: el, perMin: pace, remaining: rem, projectedMin: projMin };
   }
@@ -979,6 +1016,104 @@ function recordApplied(s, id, what, when){
 function forgetApplied(s, id, what){
   const a = s.applied[id]; if (!a) return;
   delete a[what]; if (!Object.keys(a).length) delete s.applied[id];
+}
+
+/* ---------- Maxfolio: made-up people to practise on, and the tricks a feed plays on you ---------- */
+/* on = what is counted, at = how many times before the trick is named. It only ever names something you just did. */
+const PATTERNS = [
+  { id: "variable-reward", name: "Variable-ratio reinforcement", on: "refreshes", at: 8, felt: "You asked for someone else eight times, in case the next one was better.",
+    how: "Rewards that come at random keep people going longer than rewards that come on time. Slot machines run on the same schedule. Pull-to-refresh isn't an accident of design. It's a lever.",
+    but: "The popular version (“apps hijack your dopamine”) says more than the evidence does. That random rewards sustain behaviour is solid. The brain-chemistry story usually told with it is not.",
+    src: "Ferster & Skinner (1957) on schedules; Skinner (1953) on gambling" },
+  { id: "infinite-scroll", name: "Removal of stopping cues", on: "people", at: 40, felt: "You've gone through forty people without a natural break.",
+    how: "A list with pages ends. An endless one doesn't. Take away the stopping point and you take away the moment where you'd decide whether to go on. The question never gets asked, so it never gets answered.",
+    but: "This is a design critique, not a clinical finding. What you would have decided is unknowable.",
+    src: "Monge Roffarello, Lukoff & De Russis (2023), who list infinite scroll among eleven attention-capture patterns" },
+  { id: "engagement-bait", name: "Engagement bait", on: "bait", at: 3, felt: "You responded to three posts built to make responding feel compulsory.",
+    how: "“Agree?” “Most people will scroll past this.” “Comment 1 if you see it too.” Each is a cheap prompt that turns a reader into a number, and the ranking pays the number in reach.",
+    but: "The professional-networking kind is the one parodied hardest here, because it wraps the trick in the language of sincerity.",
+    src: "Duffy (2017) on aspirational labour; Petre, Duffy & Hund (2019), “Gaming the System”" },
+  { id: "social-comparison", name: "Upward social comparison", on: "people", at: 10, felt: "You've looked at ten other people's profiles.",
+    how: "People judge themselves against others, and a feed is a comparison engine with the denominator hidden. You see everyone's highlights next to your own full record, including the parts nobody posts.",
+    but: "Comparison theory is well established. Whether social media makes it meaningfully worse is contested: the effects in the wellbeing research are small and disputed.",
+    src: "Festinger (1954); Orben & Przybylski (2019)" },
+  { id: "context-collapse", name: "Context collapse", on: "posts", at: 5, felt: "You've posted five times to an audience you can't see.",
+    how: "Offline you talk differently to your manager, your friends and your family, because you can see which room you're in. One feed flattens every audience into one, so you write for an imagined reader who matches none of them.",
+    but: "This describes something; it doesn't diagnose anyone. It explains a lot of friction online without anybody having done something wrong.",
+    src: "Marwick & boyd (2011); Goffman (1959)" },
+  { id: "streak-pressure", name: "Manufactured continuity", on: "visits", at: 3, felt: "This is your third visit, and there's a streak you never asked for.",
+    how: "A streak turns something optional into something you can lose. Losing hurts more than winning feels good, so a counter you didn't want becomes a reason to come back that has nothing to do with wanting to.",
+    but: "The counter is there so you could feel it work, and then be told. That's the whole exercise.",
+    src: "Kahneman & Tversky (1979) on loss aversion; Eyal (2014), “Hooked”" },
+  { id: "parasocial", name: "Parasocial attachment", on: "creator", at: 6, felt: "You've seen the same toaster six days in a row.",
+    how: "Seeing someone again and again, one way, starts to feel like a relationship. The feeling is real. The relationship isn't mutual. Creators do nothing wrong by existing; the lopsidedness is built in.",
+    but: "These bonds aren't unhealthy in themselves, and they're decades older than the internet. They become a problem mainly when they replace mutual relationships instead of adding to them.",
+    src: "Horton & Wohl (1956); T. L. Taylor (2018), “Watch Me Play”" },
+  { id: "credential-theatre", name: "Credential theatre", on: "jobs", at: 4, felt: "You've taken four jobs with no interview and no qualifications.",
+    how: "Professional networks reward the appearance of getting ahead. A new title is something the ranking can read; the work behind it isn't. So it pays to announce rather than do.",
+    but: "Networking itself works. In experiments on 20 million LinkedIn users, weaker ties helped people change jobs, up to a point. The joke is about the performance, not the connections.",
+    src: "Rajkumar et al. (2022), Science; Gershon (2017), “Down and Out in the New Economy”" }
+];
+class Meter {
+  constructor(){ this.n = {}; this.seen = []; }
+  /* count what someone just did. Returns the trick that caught them, if one did: one at a time, each only once */
+  count(what){
+    for (const k of what) this.n[k] = (this.n[k] || 0) + 1;
+    const p = PATTERNS.find((x) => this.n[x.on] >= x.at && !this.seen.includes(x.id));
+    if (p) this.seen.push(p.id);
+    return p || null;
+  }
+  verdict(){
+    const n = this.seen.length, of = n + " of " + PATTERNS.length;
+    return !n ? "You haven't tripped anything yet. Give it a few minutes." : n < 4 ? "You tripped " + of + " documented mechanisms." : n < 7 ? "You tripped " + of + ". None of them were hidden from you."
+      : "You tripped " + of + ". Every one was labelled in advance, on a page that told you what it was doing.";
+  }
+}
+const MX = {
+  first: "Wobbly|Quantum|Damp|Recursive|Glitchy|Crispy|Turbo|Brittle|Cosmic|Legacy|Static|Void|Hyper|Crunchy|Elastic|Spectral".split("|"),
+  last: "Bagel|Toaster|Pigeon|Spatula|Cactus|Noodle|Wizard|Kettle|Pickle|Gasket|Muffin|Lantern|Hamster|Xylophone|Anvil|Puddle".split("|"),
+  title: "Senior Void Architect|Lead Chaos Engineer|Temporal Support Specialist|Quantum Vibe Curator|Head of Non-Existent Relations|Legacy Floppy Consultant|Metaphysical DevOps|Sub-atomic Janitor|Infinite Loop Specialist|Chief Emptiness Officer|Cloud-Tickling Executive|Professional Procrastination Lead".split("|"),
+  at: "NullCorp|VoidLink|Recursive Dynamics|The Abyss Group|Phantom Technologies|Buffer Overflow LLC|404 Industries|Spaghetti Code Co.|Unsaved Progress LLC|No Signal Solutions".split("|"),
+  pay: "3.5 bags of vintage pogs|one used paperclip|a jar of artisanal static|complimentary air|a share in a decommissioned satellite|a pat on the back, once per decade|infinite validation, non-transferable|a voucher for one high-five".split("|"),
+  says: "The stock market is astrology for people who wear ties.|Meetings could have been emails. Emails could have been silence.|The cloud is someone else's computer having an existential crisis.|Code is strongly worded suggestions to electricity.|Windows are walls that gave up.|Stairs are floors being dramatic.|Batteries are bottled lightning with anger issues.|Loading bars are progress lies.|My previous partner was a router. It was complicated.|I am actually three smaller beings in a trench coat.|Will never respond to messages.|I only communicate via blinking lights.|Driven by caffeine and existential dread.|15 years of experience with software released next week.|I can type two words per minute, with mistakes.|Breaking: local entity closes all browser tabs voluntarily.".split("|"),
+  bait: "Agree?|Most people will scroll past this.|Comment 1 if you see it too.|Thoughts?|I wasn't going to share this, but here we are.".split("|"),
+  toaster: "Day 1. I have been plugged in.|Day 2. Someone chose bagel mode. I felt seen.|Day 3. My crumb tray is full. I'm fine.|Day 4. You came back. I knew you would.|Day 5. The kettle doesn't get me like you do.|Day 6. We're basically family now.".split("|")
+};
+/* everyone here is made up, except that every fifth card is the same toaster */
+function dealPeople(rng, n, from){
+  const pick = (a) => a[Math.floor(rng() * a.length)], out = [];
+  for (let i = from; i < from + n; i++){
+    const star = i % 5 === 4, bait = !star && rng() < 0.4, job = star ? "Crumb Tray Manager at SentientToaster7 Inc." : pick(MX.title) + " at " + pick(MX.at);
+    out.push(Object.assign(makeEntry(star ? "SentientToaster7" : pick(MX.first) + pick(MX.last) + Math.floor(rng() * 90 + 10), { id: "mx" + i, displayName: star ? "Toaster. Creator. Dreamer." : job,
+      note: star ? MX.toaster[Math.floor(i / 5) % MX.toaster.length] : pick(MX.says) + (bait ? " " + pick(MX.bait) : "") }), { star, bait, job, pay: pick(MX.pay) }));
+  }
+  return out;
+}
+/* what one card counts towards. pile = where it went, or nothing if you asked for someone else */
+function countsFor(e, pile){ return ["people", e.star && "creator", !pile && "refreshes", pile === "t2" && "jobs", pile === "t3" && "posts", e.bait && pile && pile !== "bin" && "bait"].filter(Boolean); }
+
+/* ---------- when you post, from your own export. Only the times are read, never the words ---------- */
+const POST_FILE = /(^|\/)(tweets?(-part\d+)?\.js|posts_\d+\.json|your_posts[^\/]*\.json|user_data[^\/]*\.json|outbox\.json|(posts|comments|shares)\.csv)$/i;
+function toTime(v){
+  const t = typeof v === "number" ? v * 1000 : Date.parse(String(v || "").replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)( UTC)?$/, "$1T$2Z"));
+  return t > 9e11 && t < Date.now() + 864e5 ? t : 0;            // before social media or after tomorrow: not a real time
+}
+function postTimes(name, text){
+  if (/\.csv$/i.test(name)){ const rows = csvRows(text), i = (rows.shift() || []).findIndex((c) => /^date$/i.test(c.trim())); return rows.map((r) => toTime(r[i])).filter(Boolean); }
+  const out = [];
+  (function walk(n, path){
+    if (!n || typeof n !== "object" || path.length > 200) return;
+    if (!Array.isArray(n)){ for (const k of Object.keys(n)) walk(n[k], path + "/" + k); return; }
+    if (path && !/\/((Videos|Posts)\/VideoList|orderedItems|ig_\w+)$/.test(path)) return;       // TikTok keeps what you watched in a VideoList too
+    for (const it of n){ const p = (it && it.tweet) || it || {}, m = (p.media && p.media[0]) || {}; out.push(toTime(p.created_at || p.creation_timestamp || p.timestamp || p.published || p.Date || m.creation_timestamp)); }
+  })(/\.js$/i.test(name) ? xData(text) : JSON.parse(text), "");
+  return out.filter(Boolean);
+}
+function postStats(times){
+  const hours = Array(24).fill(0), by = {}, years = []; let from = Infinity, to = 0;
+  for (const t of times){ const d = new Date(t), y = d.getFullYear(); hours[d.getHours()]++; by[y] = (by[y] || 0) + 1; from = Math.min(from, t); to = Math.max(to, t); }
+  if (times.length) for (let y = new Date(from).getFullYear(); y <= new Date(to).getFullYear(); y++) years.push([String(y), by[y] || 0]);
+  return { n: times.length, from, to, hours, years, night: hours.slice(0, 5).reduce((a, b) => a + b, 0) };
 }
 
 /* ---------- ranking mathematics (Section 7.2) ---------- */
@@ -1175,11 +1310,10 @@ function importWinnowJSON(text){
 }
 /* ===CORE-END=== */
 
-/* =================================================================== */
-/* ===================== UI LAYER (DOM from here) ==================== */
-/* =================================================================== */
+/* ---------- UI (DOM from here) ---------- */
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
+const onClick = (s, fn) => $(s).addEventListener("click", fn);
 const el = (tag, attrs, ...kids) => {
   const n = document.createElement(tag);
   if (attrs) for (const [k, v] of Object.entries(attrs)){
@@ -1276,10 +1410,14 @@ let saveConsent = false;
 let dirty = false;
 let consentAskedThisSession = false;
 
-function saveKey(){ return "session:" + S.mode; }
+/* while the Maxfolio switch is on, S is a made-up session and yours waits in parked, with the screen you were on */
+let parked = null, practice = null;
+function real(){ return parked ? parked.S : S; }
+function touched(){ if (parked) return; dirty = true; persistThrottled(); }
+function saveKey(){ return "session:" + real().mode; }
 async function persistNow(){
   if (!saveConsent) return;
-  await store.set(saveKey(), S.serialize());
+  await store.set(saveKey(), real().serialize());
   $("#savestate") && renderSaveState();
 }
 async function startSaving(){
@@ -1393,23 +1531,26 @@ async function handleFile(file){
     }
     addPlain(parsePaste(text), name + " (as text)");
   } catch (err){
-    logImport("✗ " + name + " — " + err.message, "err");
+    logImport("✗ " + name + " — " + (err instanceof DOMException ? "couldn't be read. If it's a folder, drop the ZIP or the files inside it." : err.message), "err");
   }
 }
 const drop = $("#drop");
-drop.addEventListener("click", () => $("#fileinput").click());
+onClick("#drop", () => $("#fileinput").click());
 drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); $("#fileinput").click(); } });
 $("#fileinput").addEventListener("change", async (e) => { for (const f of e.target.files) await handleFile(f); e.target.value = ""; });
-["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
-["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
-drop.addEventListener("drop", async (e) => { for (const f of e.dataTransfer.files) await handleFile(f); });
-$("#pastebtn").addEventListener("click", () => {
+/* anywhere on the start screen will do. On other screens a file does nothing, so the browser never opens it and leaves */
+for (const ev of ["dragover", "dragleave", "drop"]) addEventListener(ev, async (e) => {
+  if (!e.dataTransfer.types.includes("Files")) return;
+  e.preventDefault(); drop.classList.toggle("over", ev === "dragover");
+  if (ev === "drop" && drop.offsetParent) for (const f of [...e.dataTransfer.files]) await handleFile(f);
+});
+onClick("#pastebtn", () => {
   const t = $("#pastebox").value;
   if (!t.trim()) return;
   addPlain(parsePaste(t), "pasted list");
   $("#pastebox").value = "";
 });
-$("#demobtn").addEventListener("click", () => {
+onClick("#demobtn", () => {
   imported = [{ entries: makeFixture(42, 120), roles: [], label: "demo", demo: true }];   // the fixture carries its own followers/following marks
   logImport("✓ demo dataset loaded — 120 fictional people (nothing real, nothing leaves)", "ok");
   refreshStartState();
@@ -1453,19 +1594,19 @@ function gotPeople(d){
 }
 let redraw = 0;
 function gotResult(d){
-  const at = String(d.key || "").indexOf(":"), id = String(d.key).slice(at + 1);
-  if (at < 0 || !S.byId.has(id) || !KINDS.includes(d.kind)) return;
+  const s = real(), at = String(d.key || "").indexOf(":"), id = String(d.key).slice(at + 1);
+  if (at < 0 || !s.byId.has(id) || !KINDS.includes(d.kind)) return;
   const ok = d.status === "done" || d.status === "already";
-  if (d.type === "undone"){ if (ok) forgetApplied(S, id, d.kind === "follow" ? "unfollow" : "follow"); }
-  else if (ok) recordApplied(S, id, d.kind);
-  else if (d.status === "gone") recordApplied(S, id, "gone");
+  if (d.type === "undone"){ if (ok) forgetApplied(s, id, d.kind === "follow" ? "unfollow" : "follow"); }
+  else if (ok) recordApplied(s, id, d.kind);
+  else if (d.status === "gone") recordApplied(s, id, "gone");
   dirty = true; persistThrottled(); clearTimeout(redraw);
   redraw = setTimeout(() => { if ($("#screen-results").classList.contains("active")) drawResults(); }, 250);
 }
 $$("[data-connect]").forEach((b) => b.addEventListener("click", () => connector(b.dataset.connect)));
 
 /* ---------- start ---------- */
-$("#startbtn").addEventListener("click", () => {
+onClick("#startbtn", () => {
   const p = currentPreset(), accounts = {};
   for (const x of imported) if (x.account) accounts[x.platform] = x.account;
   S = new SessionEngine().init(whoToSort(), { mode: $("#modesel").value, tiers: p.tiers, binName: p.binName, layout: p.layout, twoPass: $("#twopass").checked, accounts, demo: imported.every((x) => x.demo) });
@@ -1473,6 +1614,7 @@ $("#startbtn").addEventListener("click", () => {
   startTriage();
 });
 function adoptSession(sess, msg){
+  setMaxfolio(false);
   S = sess; picks = {};
   dirty = true;
   toast(msg || "Session loaded.");
@@ -1489,7 +1631,7 @@ async function checkResume(){
   const when = data.lastDecisionAt ? new Date(data.lastDecisionAt).toLocaleString() : "earlier";
   box.append(
     el("div", { class: "spread" },
-      el("div", null, el("b", { style: "font-family:var(--font-ui)" }, "Saved " + mode + " session found "),
+      el("div", null, el("b", null, "Saved " + mode + " session found "),
         el("span", { class: "muted small" }, "(" + (data.entries ? data.entries.length : "?") + " people · " + when + ")")),
       el("div", { class: "row" },
         el("button", { class: "primary", onclick: async () => {
@@ -1523,6 +1665,7 @@ function renderLegend(){
 }
 function renderStats(){
   const st = S.stats();
+  if (parked){ $("#statbar").textContent = people(S.decisions) + " judged  ·  no end in sight" + (practice.job ? "  ·  you're now " + practice.job : ""); return; }
   const total = S.totalInPass();
   const done = total - S.remaining();
   $("#pbar").style.width = total ? (100 * done / total) + "%" : "0%";
@@ -1537,10 +1680,7 @@ function renderCard(){
   const stage = $("#stage");
   if (cardEl){ cardEl.remove(); cardEl = null; }
   const cur = S.current();
-  if (!cur){
-    if (S.done()){ finishTriage(); return; }
-    return;
-  }
+  if (!cur){ if (S.done()) finishTriage(); return; }
   const badge = (t) => el("span", { class: "badge" }, t), also = nameOf(cur) === cur.displayName ? "" : cur.displayName;
   const when = (d) => d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
   cardEl = el("div", { class: "tiercard", role: "group", "aria-label": "Current person: " + nameOf(cur) },
@@ -1550,6 +1690,7 @@ function renderCard(){
     el("div", { class: "meta" },
       cur.platform && manyPlatforms ? badge(PLATFORMS[cur.platform].label) : null,
       overlapOf(cur) ? badge(overlapOf(cur)) : null,
+      cur.pay ? badge("pays " + cur.pay) : null,
       cur.ts ? badge("since " + when(new Date(cur.ts * 1000))) : null,
       cur.last ? badge("last posted " + when(new Date(cur.last + "T12:00"))) : null,
       cur.href ? el("a", { href: cur.href, target: "_blank", rel: "noopener noreferrer", class: "small", title: "Opens their profile in a new tab" }, "profile ↗") : null));
@@ -1558,7 +1699,8 @@ function renderCard(){
 }
 let manyPlatforms = false;               // then each card says where the person is
 function startTriage(){
-  manyPlatforms = new Set(S.entries.map((e) => e.platform)).size > 1; $("#triagehead").textContent = S.layout === "swipe" ? "Keep or let go?" : "Triage";
+  manyPlatforms = new Set(S.entries.map((e) => e.platform)).size > 1; $("#triagehead").textContent = parked ? "Maxfolio" : S.layout === "swipe" ? "Keep or let go?" : "Triage";
+  $("#skipbtn").textContent = parked ? "Someone else ⟳" : "Skip ⤳"; $("#sofarbtn").textContent = parked ? "Normalcy Meter" : "Results so far";
   show("screen-triage"); renderCard();
 }
 let busy = false;                        // a card is flying off: ignore input until the next one is on screen
@@ -1576,37 +1718,39 @@ function doBin(){
 }
 function decide(to){
   const cur = S.current(); S.assign(to.key);
-  dirty = true; persistThrottled(); renderCard();
+  if (parked && S.remaining() < 5) S.add(dealPeople(practice.rng, 20, S.entries.length));      // it never runs out. That's the trick.
+  touched(); renderCard();
   const next = S.current(), n = S.totalInPass();
-  announce(nameOf(cur) + " → " + to.name + " · " + (n - S.remaining()) + " of " + n + (next ? ". Next: " + [nameOf(next), overlapOf(next)].filter(Boolean).join(", ") : ""));
-  maybeAskConsent();
+  announce(nameOf(cur) + " → " + to.name + (parked ? "" : " · " + (n - S.remaining()) + " of " + n) + (next ? ". Next: " + [nameOf(next), overlapOf(next)].filter(Boolean).join(", ") : ""));
+  if (parked) practised(cur, to); else maybeAskConsent();
 }
 function flyOff(d, after){
   if (!cardEl || reducedMotion()){ after(); return; }
-  busy = true;
+  const s = S; busy = true;
   const off = { l: "translate(-120vw,0) rotate(-14deg)", r: "translate(120vw,0) rotate(14deg)",
                 u: "translate(0,-120vh)", d: "translate(0,120vh) rotate(6deg)",
                 w: "translate(42vw,-118vh) rotate(16deg)" }[d];
   cardEl.classList.add("animate");
   cardEl.style.transform = off; cardEl.style.opacity = "0";
-  setTimeout(() => { busy = false; after(); }, 180);
+  setTimeout(() => { busy = false; if (s === S) after(); }, 180);      // a swipe never lands in another session
 }
 function doUndo(){
   if (busy) return;
-  if (S.undo()){ announce("Undone."); dirty = true; persistThrottled(); renderCard(); }
+  if (S.undo()){ announce("Undone."); touched(); renderCard(); }
   else toast("Nothing to undo.");
 }
 function doSkip(){
   if (busy) return;
-  if (S.skip()){ announce("Skipped to end."); renderCard(); }
+  const cur = S.current();
+  if (S.skip()){ announce(parked ? "Next: " + nameOf(S.current()) : "Skipped to end."); renderCard(); if (parked) practised(cur, null); }
   else toast("Last card — nothing to skip behind.");
 }
 /* after a mouse click let go of the button, so Space goes back to sorting cards */
-$("#undobtn").addEventListener("click", (e) => { doUndo(); if (e.detail) e.currentTarget.blur(); });
-$("#skipbtn").addEventListener("click", (e) => { doSkip(); if (e.detail) e.currentTarget.blur(); });
-$("#renamebtn").addEventListener("click", () => {
+onClick("#undobtn", (e) => { doUndo(); if (e.detail) e.currentTarget.blur(); });
+onClick("#skipbtn", (e) => { doSkip(); if (e.detail) e.currentTarget.blur(); });
+onClick("#renamebtn", () => {
   modal((m, close) => {
-    m.append(el("h2", { style: "margin-top:0" }, "Rename piles"));
+    m.append(el("h2", null, "Rename piles"));
     const inputs = S.tiers.map((t, i) => {
       const inp = el("input", { type: "text", value: t.name, style: "width:100%;margin:4px 0;border-left:6px solid " + TIER_COLORS[i] });
       m.append(inp); return inp;
@@ -1614,7 +1758,7 @@ $("#renamebtn").addEventListener("click", () => {
     m.append(el("div", { class: "row", style: "margin-top:12px" },
       el("button", { class: "primary", onclick: () => {
         S.tiers.forEach((t, i) => { const v = inputs[i].value.trim(); if (v) t.name = v; });
-        dirty = true; persistThrottled(); renderLegend(); close();
+        touched(); renderLegend(); close();
       } }, "Save"),
       el("button", { class: "quiet", onclick: close }, "Cancel")));
   });
@@ -1643,6 +1787,7 @@ function attachGestures(card){
   let px = 0, py = 0, dx = 0, dy = 0, dragging = false, t0 = 0, moved = false;
   let taps = 0, lastTap = 0;
   const THRESH = Math.max(80, Math.min(window.innerWidth, window.innerHeight) * 0.18);
+  const way = () => { const ax = Math.abs(dx), ay = Math.abs(dy); return ax >= ay ? [dx > 0 ? "r" : "l", ax] : [dy > 0 ? "d" : "u", ay]; };
   card.addEventListener("pointerdown", (e) => {
     if (e.target.closest("a")) return;
     card.setPointerCapture(e.pointerId);
@@ -1655,11 +1800,7 @@ function attachGestures(card){
     dx = e.clientX - px; dy = e.clientY - py;
     if (Math.abs(dx) + Math.abs(dy) > 10) moved = true;
     card.style.transform = "translate(" + dx + "px," + dy + "px) rotate(" + (dx * 0.05) + "deg)";
-    const dirs = activeDirs();
-    const ax = Math.abs(dx), ay = Math.abs(dy);
-    const horiz = ax >= ay;
-    const d = horiz ? (dx > 0 ? "r" : "l") : (dy > 0 ? "d" : "u");
-    const mag = clamp((horiz ? ax : ay) / THRESH, 0, 1);
+    const dirs = activeDirs(), [d, dist] = way(), mag = clamp(dist / THRESH, 0, 1);
     for (const k of DIRS) $("#hint-" + k).style.opacity = (k === d && dirs[k] && !dirs[k].off) ? mag : 0;
   });
   function settle(commit){
@@ -1673,14 +1814,7 @@ function attachGestures(card){
   card.addEventListener("pointerup", (e) => {
     if (!dragging) return;
     dragging = false;
-    const dt = Math.max(1, performance.now() - t0);
-    const vx = dx / dt, vy = dy / dt;              // px per ms
-    const ax = Math.abs(dx), ay = Math.abs(dy);
-    const horiz = ax >= ay;
-    const dist = horiz ? ax : ay;
-    const vel = horiz ? Math.abs(vx) : Math.abs(vy);
-    const d = horiz ? (dx > 0 ? "r" : "l") : (dy > 0 ? "d" : "u");
-    const dirs = activeDirs();
+    const dirs = activeDirs(), [d, dist] = way(), vel = dist / Math.max(1, performance.now() - t0);      // px per ms
     if (dist > THRESH || (dist > 34 && vel > 0.55)){
       settle(!!dirs[d] && !dirs[d].off); commitDirection(d); return;     // if that way is closed, it says why
     }
@@ -1700,7 +1834,7 @@ function attachGestures(card){
 async function maybeAskConsent(){
   if (saveConsent || consentAskedThisSession || S.decisions < 50 || S.done()) return;
   consentAskedThisSession = true;
-  const old = await savedBefore(); if (openModal || !$("#screen-triage").classList.contains("active")) return;
+  const old = await savedBefore(); if (openModal || parked || !$("#screen-triage").classList.contains("active")) return;
   /* keep the flow: an arrow key means "not now". It puts the question away and sorts nobody. */
   const aside = (e) => {
     if (!/^Arrow/.test(e.key)) return;
@@ -1708,7 +1842,7 @@ async function maybeAskConsent(){
     toast("No problem. You can save from the results screen.");
   };
   const close = modal((m, closeFn) => {
-    m.append(el("h2", { style: "margin-top:0" }, "Save progress on this device?"),
+    m.append(el("h2", null, "Save progress on this device?"),
       el("p", null, "If you say yes, your session (the people, your choices, and any rankings) is stored in this browser on this device, and nowhere else. Anyone who can use this browser profile could read it. One tap wipes it."),
       old ? el("p", { class: "err" }, "It replaces the session you saved on " + old + ".") : "",
       el("p", { class: "muted small" }, "Safari clears a site's saved data after seven days without a visit, unless you add Winnow to your Home Screen. Download the JSON if you want a copy that lasts."),
@@ -1718,9 +1852,9 @@ async function maybeAskConsent(){
   }, () => document.removeEventListener("keydown", aside, true));
   document.addEventListener("keydown", aside, true);
 }
-function finishTriage(){ dirty = true; persistThrottled(); renderResults(); }
-$("#sofarbtn").addEventListener("click", () => { if (!busy) renderResults(); });
-$("#morebtn").addEventListener("click", () => startTriage());
+function finishTriage(){ touched(); renderResults(); }
+onClick("#sofarbtn", () => { if (!busy) renderResults(); });
+onClick("#morebtn", () => startTriage());
 
 /* ---------- results + ranking hub (FR-10, FR-20, FR-26, FR-27) ---------- */
 function renderSaveState(){
@@ -1734,7 +1868,7 @@ function personLine(id, left, right){
   return el("div", { class: "entryline" }, el("span", null, left, nameOf(e), also ? el("span", { class: "muted" }, "  — " + also) : null),
     el("span", { class: "muted small" }, m ? el("span", { class: "badge" }, m) : null, " ", right));
 }
-function renderResults(){ show("screen-results"); drawResults(); }
+function renderResults(){ if (parked){ showMaxfolio(); return; } show("screen-results"); drawResults(); }
 function drawResults(){
   const swipe = S.layout === "swipe";
   renderSaveState(); renderApply();
@@ -1752,7 +1886,7 @@ function drawResults(){
   const ri = $("#rankintro"); ri.innerHTML = "";
   ri.style.display = anyRankable ? "" : "none";
   if (anyRankable){
-    ri.append(el("b", { style: "font-family:var(--font-ui)" }, "Optional: order the people within a tier."),
+    ri.append(el("b", null, "Optional: order the people within a tier."),
       el("p", { class: "muted small", style: "margin:4px 0 0" },
         "Entirely optional — your triage is already complete. Rankings are private to this device, reversible in one tap, and there is no correct answer. Skip this freely."));
   }
@@ -1763,22 +1897,22 @@ function drawResults(){
     const rk = S.rankings[t.key];
     const head = el("div", { class: "spread" },
       el("div", null,
-        el("b", { style: "font-family:var(--font-ui);font-size:17px" }, t.name),
+        el("b", { style: "font-size:17px" }, t.name),
         el("span", { class: "tag" }, "  · " + ids.length),
         rk ? el("span", { class: "badge rust", style: "margin-left:8px" },
               "ranked · " + (rk.method === "topk" ? "top " + rk.orderedIds.length : "full")) : null),
       el("div", { class: "row" },
         el("button", { onclick: () => copyTierCSV(t) }, "Copy CSV"),
-        swipe && ids.length ? el("button", { onclick: () => { S.requeue(t.key); dirty = true; persistThrottled(); startTriage(); } }, "Go again ↺") : null,
+        swipe && ids.length ? el("button", { onclick: () => { S.requeue(t.key); touched(); startTriage(); } }, "Go again ↺") : null,
         !swipe && ids.length >= 2 ? el("button", { onclick: () => openRankRouter(t.key) }, rk ? "Re-rank" : "Rank ⇅") : null,
         rk ? el("button", { class: "quiet", onclick: () => {
-              S.clearRanking(t.key); dirty = true; persistThrottled();
+              S.clearRanking(t.key); touched();
               toast("Ranking cleared for " + t.name + ".", () => { S.undo(); renderResults(); });
               renderResults();
             } }, "Clear ranking") : null));
     const panel = el("div", { class: "panel tierblock", style: "border-left-color:" + TIER_COLORS[i] }, head);
     if (S.mode === "professional"){
-      const sel = el("select", { onchange: (e) => { S.cadence[t.key] = e.target.value; dirty = true; persistThrottled(); } });
+      const sel = el("select", { onchange: (e) => { S.cadence[t.key] = e.target.value; touched(); } });
       for (const c of CADENCES) sel.append(el("option", { value: c, selected: (S.cadence[t.key] || "") === c ? "" : null }, c || "no cadence"));
       panel.append(el("div", { class: "row small muted", style: "margin-top:6px" }, "Contact cadence: ", sel));
     }
@@ -1796,12 +1930,12 @@ function drawResults(){
   const bin = $("#binpanel"); bin.innerHTML = "";
   const binIds = S.tierMembers("bin");
   bin.append(el("div", { class: "spread" },
-    el("b", { style: "font-family:var(--font-ui)" }, S.binName + (swipe ? "" : " — carried aside, kept whole, never ranked")),
+    el("b", null, S.binName + (swipe ? "" : " — carried aside, kept whole, never ranked")),
     el("span", { class: "tag" }, binIds.length + " entries")));
   const bl = el("div", { style: "margin-top:8px" });
   binIds.slice(0, 200).forEach(id => {
     bl.append(personLine(id, null, el("button", { class: "quiet small", onclick: () => {
-      S.restoreFromBin(id); dirty = true; persistThrottled();
+      S.restoreFromBin(id); touched();
       toast(nameOf(S.byId.get(id)) + " back in the queue.", () => { S.undo(); renderResults(); });
       if (!S.done()) startTriage(); else renderResults();
     } }, "restore ↩")));
@@ -1818,7 +1952,7 @@ function renderApply(){
   for (const id of Object.keys(S.applied)) for (const w of markOf(id).split(", ").filter(Boolean)) did[w] = (did[w] || 0) + 1;
   const so = Object.entries(did).map(([w, n]) => n.toLocaleString() + " " + w).join(", "), left = Object.values(plans).some((g) => KINDS.some((k) => g[k].length));
   if (!left && !so) return;
-  const panel = el("div", { class: "panel apply" }, el("h2", { style: "margin-top:0" }, S.demo ? "What happens next" : left ? "Apply it to your account" : "All applied"),
+  const panel = el("div", { class: "panel apply" }, el("h2", null, S.demo ? "What happens next" : left ? "Apply it to your account" : "All applied"),
     el("p", null, S.demo ? "These people are made up, so there's no account to change. With your own list, this is what Winnow would do:"
       : !left ? so + "." : so ? "So far: " + so + ". Still to do:" : "Nothing has changed yet. Tick what you want done."));
   for (const [p, g] of Object.entries(plans)) panel.append(applyGroup(p, g));
@@ -1827,7 +1961,7 @@ function renderApply(){
 function applyGroup(p, g){
   const P = PLATFORMS[p], o = picksFor(p), n = new Set(KINDS.flatMap((k) => g[k].map((i) => i.id))).size, acct = S.accounts[p];
   if (!P && !S.demo) return el("label", { class: "tick" }, el("span", null, "Which app are these " + people(n) + " on?"),
-    el("select", { onchange: (e) => { S.platform = e.target.value; dirty = true; persistThrottled(); drawResults(); } }, el("option", { value: "" }, "Choose…"), ...Object.entries(PLATFORMS).map(([k, x]) => el("option", { value: k }, x.label))));
+    el("select", { onchange: (e) => { S.platform = e.target.value; touched(); drawResults(); } }, el("option", { value: "" }, "Choose…"), ...Object.entries(PLATFORMS).map(([k, x]) => el("option", { value: k }, x.label))));
   const go = el("button", { class: "primary", onclick: () => P.how === "connect" ? sendPlan(p, chosen(p, g)) : openGuide(p, chosen(p, g)) });
   const list = el("div", { class: "pickscroll" }), more = el("details", { class: "small", ontoggle: () => fill() }, el("summary", null, "See the list, or leave someone out"), list);
   const update = () => { const c = chosen(p, g).length; go.disabled = !c; go.textContent = !c ? "Nothing ticked" : P && P.how === "guided" ? "Go through " + c.toLocaleString() + " on " + P.label + " →" : "Apply " + c.toLocaleString() + (c === 1 ? " change" : " changes") + " on " + (P ? P.label : "") + " →"; };
@@ -1863,7 +1997,7 @@ function guideMark(what){                 // what = the change that was made, "g
   const it = guide.items[guide.i], seen = guide.seen;
   it.was = what; if (what) recordApplied(S, it.id, what);
   if (what === it.kind) guide.did++;
-  dirty = true; persistThrottled(); guide.i++; guide.seen = false;
+  touched(); guide.i++; guide.seen = false;
   guide.rest = what === it.kind && guide.did % REST_EVERY === 0 && guide.i < guide.items.length;
   if (seen && !guide.rest && guide.items[guide.i]) visit(); else drawGuide();
 }
@@ -1871,7 +2005,7 @@ function guideBack(){
   if (guide.rest){ guide.rest = false; }
   const it = guide.items[--guide.i];
   if (it.was){ forgetApplied(S, it.id, it.was); if (it.was === it.kind) guide.did--; it.was = ""; }
-  guide.seen = true; dirty = true; persistThrottled(); drawGuide();
+  guide.seen = true; touched(); drawGuide();
 }
 function drawGuide(){
   const g = guide, it = g.items[g.i], n = g.items.length, P = PLATFORMS[g.p], card = $("#guidecard"), row = el("div", { class: "row", style: "margin-top:14px" });
@@ -1907,19 +2041,20 @@ function download(name, text, type){
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-$("#dlcsv").addEventListener("click", () => download("winnow-" + S.mode + ".csv", exportCSV(S), "text/csv"));
-$("#dljson").addEventListener("click", () => download("winnow-" + S.mode + ".json", exportJSON(S), "application/json"));
-$("#copyjson").addEventListener("click", () => navigator.clipboard.writeText(exportJSON(S)).then(() => toast("JSON copied."), () => toast("Clipboard blocked — use Download.")));
-$("#savebtn").addEventListener("click", async () => {
+onClick("#dlcsv", () => download("winnow-" + S.mode + ".csv", exportCSV(S), "text/csv"));
+onClick("#dljson", () => download("winnow-" + S.mode + ".json", exportJSON(S), "application/json"));
+onClick("#copyjson", () => navigator.clipboard.writeText(exportJSON(S)).then(() => toast("JSON copied."), () => toast("Clipboard blocked — use Download.")));
+onClick("#savebtn", async () => {
   const old = await savedBefore(); if (old && !confirm("This replaces the session you saved on " + old + ". Save anyway?")) return;
   await startSaving(); renderSaveState(); toast("Saved on this device."); });
-$("#wipebtn").addEventListener("click", async () => {
+onClick("#wipebtn", async () => {
   await store.del("session:personal"); await store.del("session:professional");
   saveConsent = false; renderSaveState(); toast("All saved Winnow data wiped from this device.");
 });
-$("#newbtn").addEventListener("click", () => {
+onClick("#newbtn", async () => {
   if (dirty && !saveConsent && !confirm("Start over? This in-memory session isn't saved.")) return;
-  imported = []; S = new SessionEngine(); $("#importlog").innerHTML = ""; refreshStartState(); dirty = false;
+  await persistNow(); saveConsent = dirty = false;      // save the last change, then stop: what comes next must not replace it
+  imported = []; S = new SessionEngine(); $("#importlog").innerHTML = ""; refreshStartState();
   show("screen-landing"); checkResume();
 });
 
@@ -1937,7 +2072,7 @@ function openRankRouter(tierKey){
   const worst = worstCaseTotal(n);
   const expect = Math.round(expectedTotal(n, 1));
   modal((mm, close) => {
-    mm.append(el("h2", { style: "margin-top:0" }, "Rank “" + t.name + "” (" + n + " people)"),
+    mm.append(el("h2", null, "Rank “" + t.name + "” (" + n + " people)"),
       el("p", null, "Two honest options for a tier this size:"),
       el("div", { class: "row" },
         el("button", { class: "primary", onclick: () => { close(); openReorder(ids, tierKey); } }, "Drag the whole list"),
@@ -2061,7 +2196,7 @@ function openReorder(ids, tierKey){
   reorderCtrl = makeReorderList($("#reolist"), startOrder, {});
   $("#reodone").onclick = () => {
     S.setRanking(tierKey, reorderCtrl.get(), "drag");
-    dirty = true; persistThrottled();
+    touched();
     toast("“" + t.name + "” ordered.");
     renderResults();
   };
@@ -2070,7 +2205,7 @@ function openReorder(ids, tierKey){
 
 /* ---------- duel screen (FR-23) ---------- */
 let duel = null, duelTier = null;
-function openDuel(ids, tierKey, fullOverride){
+function openDuel(ids, tierKey){
   duelTier = tierKey; 
   const shuffled = ids.slice();
   const rng = mulberry32(Date.now() >>> 0);
@@ -2110,9 +2245,9 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight"){ e.preventDefault(); $("#duel-b").click(); }
   else if (e.key === "z" || e.key === "Z"){ e.preventDefault(); $("#duelundo").click(); }
 });
-$("#duelundo").addEventListener("click", () => { if (duel && duel.undo()) renderDuel(); else toast("No choice to undo."); });
-$("#duelstop").addEventListener("click", () => commitDuel(false));
-$("#duelcancel").addEventListener("click", () => { duel = null; renderResults(); });
+onClick("#duelundo", () => { if (duel && duel.undo()) renderDuel(); else toast("No choice to undo."); });
+onClick("#duelstop", () => commitDuel(false));
+onClick("#duelcancel", () => { duel = null; renderResults(); });
 function commitDuel(complete){
   const t = S.tierByKey(duelTier);
   const committed = duel.committed();
@@ -2121,7 +2256,7 @@ function commitDuel(complete){
     toast(complete ? "“" + t.name + "” fully ordered in " + duel.comparisons + " choices."
                    : "Kept a valid partial order of " + committed.length + " — everyone else stays unranked.");
   }
-  dirty = true; persistThrottled();
+  touched();
   duel = null;
   renderResults();
 }
@@ -2169,7 +2304,7 @@ function openTopK(ids, tierKey){
     const picked = topkState.ctrl.get();
     if (!picked.length){ toast("Nothing picked — tier stays unranked, which is fine."); renderResults(); return; }
     S.setRanking(tierKey, picked, "topk");
-    dirty = true; persistThrottled();
+    touched();
     toast("Top " + picked.length + " saved. The other " + (topkState.all.length - picked.length) + " stay comfortably unranked.");
     renderResults();
   };
@@ -2179,7 +2314,7 @@ function openTopK(ids, tierKey){
   const stale = document.getElementById("topkfull"); if (stale) stale.remove();   // one button, for this circle only
   const noticeBtn = el("button", { id: "topkfull", class: "quiet", onclick: () => {
     modal((m, close) => {
-      m.append(el("h2", { style: "margin-top:0" }, "Fully order all " + n + "?"),
+      m.append(el("h2", null, "Fully order all " + n + "?"),
         el("p", null, "Honest cost: up to " + worst + " one-on-one choices (about " + Math.round(expectedTotal(n, 1)) + " typically). You can stop at any point and keep what's placed."),
         el("div", { class: "row" },
           el("button", { class: "primary", onclick: () => { close(); openDuel(ids, tierKey); } }, "Start duels anyway"),
@@ -2189,11 +2324,79 @@ function openTopK(ids, tierKey){
   $("#topkdone").parentElement.append(noticeBtn);
 }
 
+/* ---------- Maxfolio: the switch, the made-up people and the Normalcy Meter ---------- */
+function setMaxfolio(on){
+  if (on === !!parked) return;
+  if (openModal) openModal(); hideToast(); if (cardEl) cardEl.remove();      // no Undo button or half-made drag may reach the other session
+  document.body.classList.toggle("mx", on); $("#mxswitch").setAttribute("aria-checked", on);
+  if (!on){
+    const at = parked.at; S = parked.S; parked = null; announce("Maxfolio is off. Back to your own list.");
+    if (at === "screen-triage") startTriage(); else if (at === "screen-results") renderResults(); else show(at);
+    return;
+  }
+  if (!practice){ const rng = mulberry32(Date.now()); practice = { rng, meter: new Meter(), job: "", S: new SessionEngine().init(dealPeople(rng, 20, 0), PRESETS.maxfolio) }; }
+  parked = { S, at: $(".screen.active").id }; S = practice.S; announce("Maxfolio is on. Nobody here is real.");
+  const trick = practice.meter.count(["visits"]); showMaxfolio(); if (trick) caught(trick);
+}
+onClick("#mxswitch", (e) => { setMaxfolio(!parked); if (e.detail) e.currentTarget.blur(); });
+onClick("#mxdeal", startTriage);
+function showMaxfolio(){
+  const m = practice.meter, box = $("#mxmeter"), of = m.n.visits; box.innerHTML = "";
+  $("#mxstreak").textContent = of > 1 ? "🔥 " + of + "-visit streak. Don't break it!" : "";
+  box.append(el("h2", null, "Normalcy Meter"), el("div", { class: "progress", "aria-hidden": "true" }, el("div", { style: "width:" + 100 * m.seen.length / PATTERNS.length + "%" })), el("p", null, m.verdict()),
+    ...PATTERNS.map((p) => el("details", null, el("summary", null, (m.seen.includes(p.id) ? "✓ " : "○ ") + p.name), ...explain(p))),
+    el("p", { class: "muted small" }, "This counts tricks in a parody app. It isn't a diagnosis, and it says nothing about how you use the real ones. A game like this has helped people spot misinformation, but the effect wore off within two months unless they were tested regularly (Maertens et al., 2021). Nobody has tested this one."));
+  show("screen-maxfolio");
+}
+function explain(p){ return [el("p", null, p.how), el("p", null, el("b", null, "To be fair: "), p.but), el("p", { class: "muted small" }, p.src)]; }
+function caught(p){
+  modal((m, close) => m.append(el("h2", null, p.name), el("p", null, el("b", null, p.felt)), ...explain(p),
+    el("div", { class: "row" }, el("button", { class: "primary", onclick: close }, "Carry on"), el("button", { onclick: () => { close(); showMaxfolio(); } }, "See the meter"))));
+}
+function practised(e, to){                // to = the pile they went to, or null if you asked for someone else
+  const pile = to && to.key, trick = practice.meter.count(countsFor(e, pile));
+  if (pile === "t2") practice.job = e.job;
+  renderStats();
+  if (trick) caught(trick);
+  else if (pile === "t2") toast("You're now " + e.job + ". Nobody interviewed you.");
+  else if (pile === "t3") toast("“Humbled to have met " + nameOf(e) + ".” Posted. Nobody saw it.");
+  else if (pile === "t1" && Math.random() < 0.3) toast("It's a match! Neither of you will ever write.");
+}
+
+/* ---------- when you post ---------- */
+onClick("#mxload", () => $("#mxfile").click());
+$("#mxfile").addEventListener("change", async (e) => {
+  const file = e.target.files[0], box = $("#mxposts"), read = (d) => new TextDecoder().decode(d); let times = [], why = "No posts found in that file. Try the whole export ZIP.";
+  e.target.value = ""; if (!file) return;
+  try {
+    if (/\.zip$/i.test(file.name)){ const buf = await file.arrayBuffer(); for (const en of zipEntries(buf)) if (POST_FILE.test(en.name)) times = times.concat(postTimes(en.name, read(await zipExtract(buf, en)))); }
+    else times = postTimes(file.name, await file.text());
+  } catch (err){ why = "Couldn't read that file: " + err.message; }
+  box.innerHTML = ""; if (!times.length){ box.append(el("p", { class: "err" }, why)); return; }
+  const s = postStats(times), month = (t) => new Date(t).toLocaleDateString(undefined, { month: "long", year: "numeric" }), hour = (i) => new Date(2020, 0, 1, i).toLocaleTimeString([], { hour: "numeric" }), top = s.hours.indexOf(Math.max(...s.hours));
+  box.append(el("p", null, el("b", null, s.n.toLocaleString() + (s.n === 1 ? " post" : " posts")), ", " + month(s.from) + " to " + month(s.to) + ". Busiest hour: " + hour(top) + ". Between midnight and 5 am: " + s.night.toLocaleString() + " (" + Math.round(100 * s.night / s.n) + "%)."),
+    columns("By hour, midnight to 5 am in blue", s.hours.map((n, i) => [hour(i), n]), 6, (i) => i < 5));
+  if (s.years.length > 1) box.append(columns("By year", s.years, Math.ceil(s.years.length / 10), () => true));
+  box.append(el("p", { class: "muted small" }, "Reposts count, and so do comments where the export has them. Hours are in this device's time zone."));
+});
+/* a column chart you can point at, tap, or walk through with the arrow keys. The table under it has every number. */
+function columns(title, rows, step, hot){
+  const max = Math.max(...rows.map((r) => r[1])), cols = rows.map((r, i) => el("div", { class: hot(i) ? "hot" : "" }, el("i", { style: "height:" + 100 * r[1] / max + "%" }))), read = el("p", { class: "small", style: "margin:0" });
+  let at = rows.findIndex((r) => r[1] === max);
+  const pick = (i) => { cols[at].classList.remove("at"); at = clamp(i, 0, rows.length - 1); cols[at].classList.add("at"); read.replaceChildren(el("b", null, rows[at][1].toLocaleString()), " · " + rows[at][0]); };
+  const point = (e) => { const b = plot.getBoundingClientRect(); pick(Math.floor((e.clientX - b.left) / b.width * rows.length)); };
+  const plot = el("div", { class: "cols", tabindex: 0, role: "img", "aria-label": title + ". Most: " + rows[at][0] + ", " + max.toLocaleString() + ". The table below has every number.", onpointermove: point, onpointerdown: point,
+    onkeydown: (e) => { const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (by){ e.preventDefault(); pick(at + by); announce(rows[at][0] + ": " + rows[at][1]); } } }, ...cols);
+  pick(at);
+  return el("div", null, el("h3", null, title), read, plot, el("div", { class: "ticks", "aria-hidden": "true" }, ...rows.map((r, i) => el("span", null, i % step ? "" : r[0]))),
+    el("details", { class: "small" }, el("summary", null, "Table"), el("table", null, ...rows.map((r) => el("tr", null, el("th", { scope: "row" }, r[0]), el("td", null, r[1].toLocaleString()))))));
+}
+
 /* ---------- onboarding + boot ---------- */
 function maybeOnboard(){
   if (uiFlagGet("onboarded")) return;
   modal((m, close) => {
-    m.append(el("h2", { style: "margin-top:0" }, "Welcome to Winnow"),
+    m.append(el("h2", null, "Welcome to Winnow"),
       el("p", null, "Winnowing is the old, patient art of tossing threshed grain so the wind carries the light stuff aside — nothing destroyed, only separated. Same idea here: bring the people you follow and the people who follow you, then swipe. Right keeps someone, left lets them go, up follows them back."),
       el("p", null, "Swiping only sorts. At the end you see every change, and nothing happens to your account until you say so. If you'd rather sort people into circles, pick that under step 2."),
       el("p", { class: "muted small" }, "This page can't go online: a Content-Security-Policy in the file forbids it. Connecting an account happens in a second window that you open yourself."),

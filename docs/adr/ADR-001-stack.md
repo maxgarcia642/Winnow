@@ -2,6 +2,8 @@
 
 **Status:** Accepted (supersedes the "Preact + Vite + TS proposed" position of PM plan v1.1 §6.1, via the falsifier that plan attached).
 
+*Updated 2026-12-23: point 6 below is out of date. `index.html` is now 150 KB, and `connect.html` ([ADR-004](ADR-004-connector.md)) adds 59 KB. The plan sets the budget after gzip (NFR-2), where the two pages together use 68 KB of the 150 KB. The test suite checks that number.*
+
 **Context:** The plan proposed Preact + Vite + TypeScript, to be confirmed at engine start, with an explicit escape hatch: "if the gesture spike shows the framework complicating Pointer Events handling, drop to vanilla TS for the interaction layer."
 
 **Decision:** Go further: the entire application is one hand-written HTML file with zero dependencies and no build step.
