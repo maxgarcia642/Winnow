@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <rect width="96" height="96" rx="20" fill="#234A35"/>
+  <!-- the wind -->
+  <path d="M28 22 Q50 15 74 24" stroke="#faf8f4" stroke-width="3" fill="none" stroke-linecap="round" opacity=".5"/>
+  <!-- grain, falling true (kept) -->
+  <circle cx="42" cy="34" r="4.6" fill="#faf8f4"/>
+  <circle cx="40" cy="47" r="4.6" fill="#faf8f4"/>
+  <circle cx="41" cy="60" r="4.6" fill="#faf8f4"/>
+  <!-- chaff, carried aside — rust, not gray: set aside is not garbage -->
+  <circle cx="61" cy="39" r="3.1" fill="#c9754f"/>
+  <circle cx="70" cy="30" r="2.4" fill="#c9754f"/>
+  <!-- the winnowing basket -->
+  <path d="M24 66 Q48 83 72 66" stroke="#faf8f4" stroke-width="6" fill="none" stroke-linecap="round"/>
+</svg>

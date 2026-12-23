@@ -1,0 +1,346 @@
+#!/usr/bin/env node
+/* Winnow test suite — zero dependencies. Runs the CORE block extracted verbatim
+   from index.html, so the tests exercise exactly what ships (single source of truth).
+   Covers the automated slice of the PM plan's gate protocols (Sections 9.1, 9.7). */
+"use strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const m = html.match(/\/\* ===CORE-START===[\s\S]*?\*\/([\s\S]*?)\/\* ===CORE-END=== \*\//);
+if (!m){ console.error("FATAL: CORE block not found in index.html"); process.exit(2); }
+const CORE = m[1];
+
+/* evaluate the core in this scope */
+const sandbox = {};
+const factory = new Function(CORE + `
+  return { WINNOW_VERSION, mulberry32, clamp, arrayMove, csvEscape, makeEntry, mergeEntries, overlapOf,
+           parsePaste, csvRows, parseCSV, parseInstagramJSON, roleFromFilename,
+           zipHasSupport, zipEntries, zipExtract, docxTextFromXml, makeFixture, PRESETS, CADENCES,
+           SessionEngine, worstInsertCost, expectedInsertCost, worstCaseTotal, expectedTotal,
+           DuelRun, duelConsistent, RANK_THRESHOLDS, rankMethodsFor, exportCSV, exportJSON, importWinnowJSON };
+`);
+const W = factory();
+
+let pass = 0, fail = 0;
+function ok(cond, name){
+  if (cond){ pass++; console.log("  ✓ " + name); }
+  else { fail++; console.error("  ✗ FAIL: " + name); }
+}
+function section(name){ console.log("\n== " + name + " =="); }
+
+/* ---------------- parsers ---------------- */
+section("Paste parser (FR-2)");
+{
+  const r = W.parsePaste("@fern_glade\n- moss.field\n2. Quill Hollow (@quillhollow)\n\n@fern_glade\nbad name with spaces\n");
+  ok(r.entries.length === 3, "3 usable entries parsed");
+  ok(r.entries[0].username === "fern_glade", "handle stripped of @");
+  ok(r.entries[2].username === "quillhollow" && r.entries[2].displayName === "Quill Hollow", "display (@handle) pattern");
+  ok(r.errors.some(e => e.reason.includes("duplicate")), "duplicate reported, not silently dropped");
+  ok(r.errors.some(e => e.reason.includes("no @handle")), "spaced junk reported as ambiguous, not mangled");
+  ok(r.entries.length + r.errors.length === r.total, "accounting: parsed + reported = total non-empty");
+}
+
+section("CSV parser (FR-2)");
+{
+  const csv = '\uFEFFUsername,Full Name,URL\n"fern_glade","Glade, Fern",https://x/fg\nmoss.field,,\n"dupe",,\n"dupe",,\n,missing,\n';
+  const r = W.parseCSV(csv);
+  ok(r.entries.length === 3, "3 entries (BOM + quoted comma survived)");
+  ok(r.entries[0].displayName === "Glade, Fern", "quoted comma in display name intact");
+  ok(r.entries[0].href === "https://x/fg", "href column found");
+  ok(r.errors.length === 2, "duplicate + empty cell both reported");
+  const headerless = W.parseCSV("alpha\nbeta\ngamma");
+  ok(headerless.entries.length === 3, "headerless CSV: first column treated as username");
+}
+
+section("Instagram JSON + detector (FR-1, FR-4)");
+{
+  const flat = JSON.stringify([{ string_list_data: [{ value: "fern_glade", href: "https://ig/fg", timestamp: 1600000000 }] },
+                               { string_list_data: [{ value: "moss.field" }] }]);
+  const r1 = W.parseInstagramJSON(flat, "followers");
+  ok(r1.entries.length === 2 && r1.role === "followers", "flat followers array parsed");
+  const wrapped = JSON.stringify({ relationships_following: [{ title: "", string_list_data: [{ value: "quillhollow", timestamp: 1 }] }] });
+  const r2 = W.parseInstagramJSON(wrapped, "");
+  ok(r2.entries.length === 1 && r2.role === "following", "wrapper detected → role inferred without filename");
+  const nested = JSON.stringify({ some: { future: { wrapper: [{ string_list_data: [{ value: "deep_one" }] }] } } });
+  const r3 = W.parseInstagramJSON(nested, "");
+  ok(r3.entries.length === 1, "structure-seeking detector finds arrays under unknown wrappers");
+  const alien = W.parseInstagramJSON('{"totally":"different"}', "");
+  ok(alien.entries.length === 0 && alien.errors[0].reason.includes("string_list_data"), "graceful degrade names what it saw");
+  const broken = W.parseInstagramJSON("{not json", "");
+  ok(broken.errors[0].reason.includes("not valid JSON"), "invalid JSON reported, not thrown");
+}
+
+section("Merge + overlap (FR-3)");
+{
+  const A = { entries: [W.makeEntry("fern_glade"), W.makeEntry("moss.field")], roles: ["followers"] };
+  const B = { entries: [W.makeEntry("Fern_Glade", { displayName: "Fern" })], roles: ["following"] };
+  const { entries } = W.mergeEntries([A, B]);
+  ok(entries.length === 2, "case-insensitive dedupe across imports");
+  const fern = entries.find(e => e.id === "fern_glade");
+  ok(W.overlapOf(fern) === "mutual", "followers+following → mutual");
+  ok(fern.displayName === "Fern", "display name backfilled on merge");
+}
+
+/* ---------------- engine ---------------- */
+section("Session engine (FR-5..FR-8)");
+{
+  const s = new W.SessionEngine().init(W.makeFixture(7, 12), { tiers: W.PRESETS.dunbar.tiers });
+  const first = s.current();
+  s.assign("t1");
+  ok(s.assignments[first.id] === "t1" && s.cursor === 1, "assign advances");
+  s.skip();
+  const skipped = s.queue[s.queue.length - 1];
+  ok(s.queue.length === 12 && s.current().id !== skipped, "skip requeues to end");
+  s.undo(); // undo skip
+  ok(s.queue[1] === skipped, "skip undone → card back in place");
+  s.undo(); // undo assign
+  ok(s.assignments[first.id] === undefined && s.cursor === 0, "assign undone → cursor restored");
+  ok(s.undo() === false, "empty undo stack refuses gracefully");
+  // bin + restore
+  s.assign("bin");
+  ok(s.assignments[first.id] === "bin", "bin assignment");
+  while (!s.done()) s.assign("t2");
+  ok(s.done(), "session completes");
+  s.restoreFromBin(first.id);
+  ok(s.assignments[first.id] === undefined && !s.done(), "restore reopens the queue");
+  s.assign("t3");
+  ok(s.done() && s.assignments[first.id] === "t3", "restored card re-triaged");
+  // last-card skip is a no-op
+  const s2 = new W.SessionEngine().init(W.makeFixture(1, 1), {});
+  ok(s2.skip() === false, "skip on last card refuses");
+}
+
+section("Two-pass mode (FR-16)");
+{
+  const s = new W.SessionEngine().init(W.makeFixture(9, 6), { twoPass: true });
+  ok(s.phase === "binary", "starts in binary sweep");
+  ok(s.assign("t1") === null, "tier assignment rejected during sweep");
+  s.assign("keep"); s.assign("bin"); s.assign("keep"); s.assign("bin"); s.assign("keep"); s.assign("bin");
+  ok(s.phase === "full" && s.queue.length === 3 && s.cursor === 0, "keepers re-queued for full pass");
+  s.assign("t1"); s.assign("t2"); s.assign("t3");
+  ok(s.done(), "two-pass completes");
+  ok(Object.values(s.assignments).filter(v => v === "bin").length === 3, "binned stay binned across phases");
+}
+
+section("Serialize / restore (FR-13)");
+{
+  const s = new W.SessionEngine().init(W.makeFixture(11, 20), { mode: "professional", tiers: W.PRESETS.professional.tiers, binName: "Not Relevant" });
+  for (let i = 0; i < 8; i++) s.assign("t1");
+  s.cadence.t1 = "monthly";
+  s.setRanking("t1", s.tierMembers("t1").slice(0, 3), "drag");
+  const blob = JSON.parse(JSON.stringify(s.serialize()));
+  const r = W.SessionEngine.restore(blob);
+  ok(r.cursor === 8 && r.mode === "professional", "cursor + mode survive");
+  ok(r.rankings.t1.orderedIds.length === 3, "rankings survive");
+  ok(r.cadence.t1 === "monthly", "cadence survives");
+  ok(r.current().id === s.current().id, "queue position identical after restore");
+  let threw = false; try { W.SessionEngine.restore({ nope: 1 }); } catch (e){ threw = true; }
+  ok(threw, "restore rejects foreign blobs");
+}
+
+/* ---------------- ranking math + duel (Section 7.2, 9.7) ---------------- */
+section("Comparison bounds match the plan's Section 7.2 table");
+{
+  const PLAN = { 10: 25, 30: 119, 50: 237, 40: 177, 100: 573 };
+  for (const [n, bound] of Object.entries(PLAN)){
+    ok(W.worstCaseTotal(Number(n)) === bound, "binary-insertion worst case n=" + n + " → " + bound);
+  }
+}
+
+section("Duel: bounds, consistency, anytime stop (FR-23 / gate G3)");
+{
+  function scriptedRun(n, seed, stopAt){
+    const rng = W.mulberry32(seed);
+    const ids = Array.from({ length: n }, (_, i) => "p" + i);
+    const value = new Map(ids.map(id => [id, rng()]));   // hidden ground truth
+    const d = new W.DuelRun(ids);
+    let steps = 0;
+    while (!d.complete()){
+      const pair = d.currentPair();
+      if (!pair) break;
+      if (stopAt != null && steps >= stopAt) break;
+      d.answer(value.get(pair.candidate) > value.get(pair.existing));
+      steps++;
+    }
+    return { d, value };
+  }
+  // bounds at the three gate sizes
+  for (const n of [12, 30, 50]){
+    let worstSeen = 0;
+    for (let seed = 1; seed <= 5; seed++){
+      const { d } = scriptedRun(n, seed);
+      worstSeen = Math.max(worstSeen, d.comparisons);
+      ok(d.comparisons <= W.worstCaseTotal(n), "n=" + n + " seed=" + seed + ": " + d.comparisons + " ≤ " + W.worstCaseTotal(n));
+    }
+  }
+  // full run correctness: committed order matches hidden ground truth
+  {
+    const { d, value } = scriptedRun(30, 99);
+    const order = d.committed();
+    let sortedRight = true;
+    for (let i = 1; i < order.length; i++) if (value.get(order[i - 1]) < value.get(order[i])) sortedRight = false;
+    ok(sortedRight && order.length === 30, "complete duel reproduces the ground-truth order");
+  }
+  // estimate within ±10% of actual, averaged over seeds (gate G3 wording)
+  {
+    let estSum = 0, actSum = 0;
+    for (let seed = 1; seed <= 8; seed++){
+      const ids = Array.from({ length: 30 }, (_, i) => "p" + i);
+      const d0 = new W.DuelRun(ids);
+      estSum += d0.estimateInitial();
+      const { d } = scriptedRun(30, seed + 100);
+      actSum += d.comparisons;
+    }
+    const ratio = estSum / actSum;
+    ok(Math.abs(ratio - 1) <= 0.10, "initial estimate within 10% of actuals (ratio " + ratio.toFixed(3) + ")");
+  }
+  // ANYTIME-STOP PROPERTY: every stop point of an n=12 run yields consistency (exhaustive)
+  {
+    const full = scriptedRun(12, 3);
+    const totalSteps = full.d.comparisons;
+    let allGood = true;
+    for (let stop = 0; stop <= totalSteps; stop++){
+      const { d } = scriptedRun(12, 3, stop);
+      if (!W.duelConsistent(d.committed(), d.answers)) allGood = false;
+      // committed prefix must also be internally sorted by ground truth
+      const ord = d.committed();
+      for (let i = 1; i < ord.length; i++) if (full.value.get(ord[i - 1]) < full.value.get(ord[i])) allGood = false;
+    }
+    ok(allGood, "n=12: ALL " + (totalSteps + 1) + " stop points commit consistent partial orders");
+  }
+  // sampled stop points at n=30 across 3 seeds
+  {
+    let good = true;
+    for (const seed of [5, 6, 7]){
+      const full = scriptedRun(30, seed);
+      for (let k = 0; k < 15; k++){
+        const stop = Math.floor(W.mulberry32(seed * 100 + k)() * full.d.comparisons);
+        const { d } = scriptedRun(30, seed, stop);
+        if (!W.duelConsistent(d.committed(), d.answers)) good = false;
+      }
+    }
+    ok(good, "n=30: 45 sampled stop points all consistent");
+  }
+  // undo restores exact state
+  {
+    const ids = Array.from({ length: 8 }, (_, i) => "u" + i);
+    const d = new W.DuelRun(ids);
+    d.answer(true); d.answer(false);
+    const snap = JSON.stringify([d.sorted, d.i, d.lo, d.hi, d.comparisons]);
+    d.answer(true);
+    d.undo();
+    ok(JSON.stringify([d.sorted, d.i, d.lo, d.hi, d.comparisons]) === snap, "duel undo restores exact state");
+  }
+  // degenerate guard
+  {
+    let threw = false; try { new W.DuelRun(["only"]); } catch (e){ threw = true; }
+    ok(threw, "duel refuses n<2");
+  }
+}
+
+section("Tier-size routing (FR-21)");
+{
+  ok(W.rankMethodsFor(1).primary === null, "n=1 → not rankable");
+  ok(W.rankMethodsFor(12).primary === "drag", "n=12 → drag");
+  ok(W.rankMethodsFor(30).primary === "choice", "n=30 → honest chooser");
+  ok(W.rankMethodsFor(100).primary === "topk", "n=100 → top-K default");
+}
+
+/* ---------------- exports (FR-10, FR-25, gate G3 fidelity) ---------------- */
+section("Exports + lossless re-import");
+{
+  const s = new W.SessionEngine().init(W.makeFixture(21, 130), { mode: "professional", tiers: W.PRESETS.professional.tiers, binName: "Not Relevant" });
+  // triage: 100 → t1, 20 → t2, 10 → bin
+  for (let i = 0; i < 100; i++) s.assign("t1");
+  for (let i = 0; i < 20; i++) s.assign("t2");
+  for (let i = 0; i < 10; i++) s.assign("bin");
+  s.cadence.t1 = "quarterly";
+  const t1ids = s.tierMembers("t1");
+  s.setRanking("t1", t1ids.slice(0, 10), "topk");     // top-10 of 100
+  // CSV
+  const csv = W.exportCSV(s);
+  const lines = csv.split("\r\n");
+  ok(lines[0].split(",").includes("rank") && lines[0].split(",").includes("cadence"), "CSV header has rank + cadence (professional)");
+  const t1lines = lines.filter(l => l.includes(",Strategic,"));
+  ok(t1lines.length === 100, "all 100 t1 rows exported");
+  const rankedLines = t1lines.filter(l => /,([1-9]|10),/.test("," + l.split(",")[4] + ","));
+  // robust parse instead:
+  const csvrows = W.csvRows(csv); const head = csvrows[0];
+  const rIdx = head.indexOf("rank"), tIdx = head.indexOf("tier");
+  const t1rows = csvrows.slice(1).filter(r => r[tIdx] === "Strategic");
+  const withRank = t1rows.filter(r => r[rIdx] !== "");
+  ok(withRank.length === 10, "exactly 10 ranked; 90 explicitly unranked (empty rank)");
+  ok(withRank.every((r, i) => Number(r[rIdx]) >= 1 && Number(r[rIdx]) <= 10), "ranks are 1..10");
+  const sortedByRank = withRank.slice().sort((a, b) => Number(a[rIdx]) - Number(b[rIdx]));
+  ok(t1rows.slice(0, 10).every((r, i) => r === sortedByRank[i]), "tier-then-rank sort reproduces on-screen order");
+  const binrows = csvrows.slice(1).filter(r => r[tIdx] === "Not Relevant");
+  ok(binrows.length === 10 && binrows.every(r => r[rIdx] === ""), "bin rows always null rank");
+  // JSON round-trip (FR-25)
+  const js = W.exportJSON(s);
+  const r = W.importWinnowJSON(js);
+  ok(r.tierMembers("t1").length === 100 && r.tierMembers("bin").length === 10, "re-import restores memberships");
+  ok(JSON.stringify(r.rankings.t1.orderedIds.map(id => r.byId.get(id).username)) ===
+     JSON.stringify(s.rankings.t1.orderedIds.map(id => s.byId.get(id).username)), "re-import restores exact rank order");
+  ok(r.cadence.t1 === "quarterly", "re-import restores cadence");
+  ok(r.done(), "re-imported session is complete → results view");
+  let threw = false; try { W.importWinnowJSON('{"app":"other"}'); } catch (e){ threw = true; }
+  ok(threw, "foreign JSON refused");
+}
+
+section("Fixture determinism + CSV escaping");
+{
+  const a = W.makeFixture(42, 120), b = W.makeFixture(42, 120);
+  ok(JSON.stringify(a) === JSON.stringify(b), "seeded fixture is deterministic");
+  ok(a.length === 120 && new Set(a.map(e => e.id)).size === 120, "120 unique entries");
+  ok(W.csvEscape('a"b,c\n') === '"a""b,c\n"', "CSV escaping quotes/commas/newlines");
+  const big = W.makeFixture(1, 5000);
+  ok(big.length === 5000, "5000-entry stress fixture generates");
+}
+
+section("DOCX text extraction (FR-15)");
+{
+  const xml = '<w:document><w:p><w:r><w:t>@fern_glade</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">moss</w:t><w:t>.field</w:t></w:r></w:p><w:p><w:r><w:t>Q &amp; A (@quillhollow)</w:t></w:r></w:p></w:document>';
+  const text = W.docxTextFromXml(xml);
+  ok(text.split("\n").length === 3, "3 paragraphs → 3 lines");
+  const parsed = W.parsePaste(text);
+  ok(parsed.entries.length === 3 && parsed.entries[1].username === "moss.field", "split runs concatenate; entities decode");
+}
+
+section("ZIP reader (FR-15)");
+{
+  if (typeof DecompressionStream === "undefined"){
+    console.log("  – DecompressionStream unavailable in this Node; browser-only path SKIPPED (guarded in app)");
+  }
+  // build a minimal stored-method zip in memory and parse it
+  function u16(v){ return [v & 255, (v >> 8) & 255]; }
+  function u32(v){ return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255]; }
+  const name = "following.json";
+  const content = new TextEncoder().encode(JSON.stringify({ relationships_following: [{ string_list_data: [{ value: "zip_person" }] }] }));
+  const crcTable = (() => { const t = []; for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  let crc = 0xFFFFFFFF; for (const byte of content) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8); crc = (crc ^ 0xFFFFFFFF) >>> 0;
+  const nameB = Array.from(new TextEncoder().encode(name));
+  const local = [0x50, 0x4b, 0x03, 0x04, ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(crc), ...u32(content.length), ...u32(content.length), ...u16(nameB.length), ...u16(0), ...nameB, ...content];
+  const cdOff = local.length;
+  const central = [0x50, 0x4b, 0x01, 0x02, ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(crc), ...u32(content.length), ...u32(content.length), ...u16(nameB.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(0), ...nameB];
+  const eocd = [0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(1), ...u16(1), ...u32(central.length), ...u32(cdOff), ...u16(0)];
+  const buf = new Uint8Array([...local, ...central, ...eocd]).buffer;
+  const ents = W.zipEntries(buf);
+  ok(ents.length === 1 && ents[0].name === name && ents[0].method === 0, "central directory parsed");
+  (async () => {
+    const data = await W.zipExtract(buf, ents[0]);
+    const text = new TextDecoder().decode(data);
+    const r = W.parseInstagramJSON(text, W.roleFromFilename(name));
+    ok(r.entries.length === 1 && r.entries[0].username === "zip_person" && r.role === "following", "stored entry extracted → parsed end-to-end");
+    finish();
+  })();
+}
+
+function finish(){
+  console.log("\n========================================");
+  console.log("  " + pass + " passed · " + fail + " failed");
+  console.log("========================================");
+  process.exit(fail ? 1 : 0);
+}

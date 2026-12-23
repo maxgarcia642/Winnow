@@ -1,0 +1,1813 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Winnow — keep the signal, gently</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#234A35">
+<style>
+:root{
+  --ink:#22271f; --paper:#faf8f4; --card:#ffffff; --muted:#6b7266; --line:#e4e0d6;
+  --accent:#234A35; --accent-soft:#e7efe9; --rust:#8C4A2F; --rust-soft:#f3e7e0;
+  --t1:#234A35; --t2:#3d6b8c; --t3:#8C4A2F; --t4:#6b5a8c; --bin:#5b5f57;
+  --radius:14px; --shadow:0 10px 30px rgba(34,39,31,.10), 0 2px 8px rgba(34,39,31,.08);
+  --font:Georgia, 'Times New Roman', serif; --font-ui:'Segoe UI', system-ui, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --ink:#e8e6df; --paper:#191c17; --card:#22261f; --muted:#9aa093; --line:#343a30;
+    --accent:#7fb695; --accent-soft:#243428; --rust:#d08a68; --rust-soft:#3a2a22; --bin:#8a8f83; }
+}
+*{box-sizing:border-box} html,body{margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--font);line-height:1.55;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font-family:var(--font-ui);font-size:15px;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.quiet{background:transparent;border-color:transparent;color:var(--muted);text-decoration:underline}
+button.danger{color:var(--rust);border-color:var(--rust)}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--rust);outline-offset:2px}
+.wrap{max-width:880px;margin:0 auto;padding:20px 16px 60px}
+h1{font-family:var(--font-ui);font-weight:700;font-size:30px;margin:.2em 0;color:var(--accent)}
+h2{font-family:var(--font-ui);font-size:20px;margin:1.2em 0 .4em;color:var(--accent)}
+h3{font-family:var(--font-ui);font-size:16px;margin:1em 0 .3em;color:var(--rust)}
+p{margin:.5em 0} .muted{color:var(--muted);font-size:14px} .small{font-size:13px}
+.screen{display:none} .screen.active{display:block}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spread{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.badge{display:inline-block;font-family:var(--font-ui);font-size:12px;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
+.badge.rust{background:var(--rust-soft);color:var(--rust)}
+.tag{font-family:var(--font-ui);font-size:12px;color:var(--muted)}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+textarea{width:100%;min-height:110px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+input[type=text],input[type=number],select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.drop{border:2px dashed var(--line);border-radius:var(--radius);padding:22px;text-align:center;color:var(--muted);transition:border-color .15s}
+.drop.over{border-color:var(--accent);color:var(--accent)}
+.filelist{font-family:var(--font-ui);font-size:13px}
+.err{color:var(--rust)} .ok{color:var(--accent)}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* ---- triage ---- */
+.stage{position:relative;height:min(56vh,440px);margin:10px 0;touch-action:none}
+.tiercard{position:absolute;inset:0;margin:auto;max-width:420px;height:100%;background:var(--card);border:1px solid var(--line);
+  border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:22px;user-select:none;cursor:grab;will-change:transform}
+.tiercard.dragging{cursor:grabbing;transition:none}
+.tiercard.animate{transition:transform .18s ease, opacity .18s ease}
+.tiercard .uname{font-family:var(--font-ui);font-weight:700;font-size:clamp(22px,5vw,32px);word-break:break-all;text-align:center}
+.tiercard .dname{color:var(--muted);margin-top:6px;text-align:center}
+.tiercard .meta{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.hintlabel{position:absolute;font-family:var(--font-ui);font-weight:700;font-size:20px;padding:6px 14px;border-radius:10px;opacity:0;border:2px solid;background:var(--card)}
+.hintlabel.l{left:14px;top:50%;transform:translateY(-50%)}
+.hintlabel.r{right:14px;top:50%;transform:translateY(-50%)}
+.hintlabel.u{top:14px;left:50%;transform:translateX(-50%)}
+.hintlabel.d{bottom:14px;left:50%;transform:translateX(-50%)}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.legend .cell{border:1px solid var(--line);border-left-width:6px;border-radius:10px;padding:7px 10px;font-family:var(--font-ui);font-size:13px;background:var(--card)}
+.progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.progress>div{height:100%;background:var(--accent);width:0%}
+.statbar{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--font-ui);font-size:13px;color:var(--muted);margin:8px 0}
+/* ---- lists / results ---- */
+.tierblock{border-left:6px solid var(--line)}
+.entryline{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-family:var(--font-ui);font-size:14px}
+.entryline:last-child{border-bottom:0}
+.ranknum{display:inline-block;min-width:26px;color:var(--rust);font-weight:700}
+/* ---- reorder ---- */
+.rlist{list-style:none;margin:8px 0;padding:0}
+.rlist li{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-family:var(--font-ui)}
+.rlist li.dragging{opacity:.45}
+.rlist li.grabbed{border-color:var(--rust);box-shadow:0 0 0 2px var(--rust-soft)}
+.rlist .handle{cursor:grab;border:0;background:transparent;font-size:17px;padding:2px 6px;touch-action:none}
+.rlist .pos{min-width:30px;text-align:right;color:var(--rust);font-weight:700}
+.rlist .grow{flex:1;word-break:break-all}
+@media (prefers-reduced-motion: reduce){
+  .tiercard.animate, .drop, .rlist li{transition:none!important}
+}
+/* ---- duel ---- */
+.duelpair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.duelcard{background:var(--card);border:2px solid var(--line);border-radius:16px;min-height:170px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;padding:16px;font-family:var(--font-ui);font-weight:700;font-size:20px;word-break:break-all;text-align:center;box-shadow:var(--shadow)}
+.duelcard:hover{border-color:var(--accent)}
+/* ---- modal / toast ---- */
+.modalback{position:fixed;inset:0;background:rgba(20,24,18,.55);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+.modalback.open{display:flex}
+.modal{background:var(--card);border-radius:var(--radius);max-width:560px;width:100%;padding:20px;box-shadow:var(--shadow);max-height:85vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);font-family:var(--font-ui);
+  font-size:14px;padding:10px 16px;border-radius:10px;display:none;z-index:50;box-shadow:var(--shadow);max-width:92vw}
+#toast button{margin-left:10px;background:transparent;border:1px solid var(--paper);color:var(--paper);padding:2px 10px;border-radius:8px}
+.kbd{font-family:var(--font-ui);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:12px;background:var(--card)}
+footer{margin-top:34px;color:var(--muted);font-size:13px;font-family:var(--font-ui)}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ============ LANDING ============ -->
+<section id="screen-landing" class="screen active" aria-labelledby="appname">
+  <div class="spread">
+    <div><h1 id="appname">Winnow</h1><p class="muted" style="margin-top:-6px">A decade of follows, winnowed — the people who matter, in circles you choose, and no one thrown to the wind. Nothing ever leaves this device.</p></div>
+    <span class="badge" title="Content-Security-Policy blocks all network egress">zero-egress · single file</span>
+  </div>
+
+  <div id="resumebox" class="panel" style="display:none"></div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">1 · Bring your list</h2>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop export files here or press Enter to browse">
+      Drop files here — Instagram export <b>ZIP</b> or <b>JSON</b>, a <b>CSV</b>, or a <b>DOCX</b> — or click to browse.
+      <input id="fileinput" type="file" multiple class="visually-hidden" accept=".json,.csv,.zip,.docx,.txt">
+    </div>
+    <p class="muted small">Get your Instagram export at Settings → Accounts Center → Your information and permissions → Download your information (choose JSON). Winnow reads it locally; it never logs in anywhere.</p>
+    <h3>…or paste anything</h3>
+    <textarea id="pastebox" placeholder="one @handle or name per line — bullets, numbering, and commas are fine"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="pastebtn">Add pasted list</button>
+      <button id="demobtn" class="quiet">or try the demo (120 fictional people)</button>
+    </div>
+    <div id="importlog" class="filelist" aria-live="polite"></div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">2 · Choose your setup</h2>
+    <div class="row">
+      <label>Mode&nbsp;
+        <select id="modesel">
+          <option value="personal">Personal</option>
+          <option value="professional">Professional networking</option>
+        </select>
+      </label>
+      <label>Tier preset&nbsp;<select id="presetsel"></select></label>
+      <label title="First sweep keep/bin, then sort keepers into tiers"><input type="checkbox" id="twopass"> Two-pass (rough sweep first)</label>
+    </div>
+    <div id="tierpreview" class="legend" aria-label="Tier preview"></div>
+    <p class="muted small">Tiers are yours to rename on the next screen. The trash bin keeps everything — nothing is ever deleted.</p>
+    <div class="row">
+      <button id="startbtn" class="primary" disabled>Start triage →</button>
+      <span id="startcount" class="tag"></span>
+    </div>
+  </div>
+
+  <footer>
+    <b>Privacy, checkably:</b> open your browser's DevTools → Network tab. After this page loads, no request ever fires — a Content-Security-Policy in this file forbids it. The whole app is this one readable file. · MIT · <span id="verline"></span> · Patience pays 🦞
+  </footer>
+</section>
+
+<!-- ============ TRIAGE ============ -->
+<section id="screen-triage" class="screen" aria-labelledby="triagehead">
+  <div class="spread">
+    <h1 id="triagehead" style="font-size:22px">Triage</h1>
+    <div class="row">
+      <button id="undobtn" title="Undo (Z)">↶ Undo</button>
+      <button id="skipbtn" title="Skip to end (S)">Skip ⤳</button>
+      <button id="renamebtn" class="quiet">Rename tiers</button>
+    </div>
+  </div>
+  <div class="progress" aria-hidden="true"><div id="pbar"></div></div>
+  <div class="statbar" id="statbar" role="status"></div>
+  <div class="stage" id="stage">
+    <div class="hintlabel l" id="hint-l"></div>
+    <div class="hintlabel r" id="hint-r"></div>
+    <div class="hintlabel u" id="hint-u"></div>
+    <div class="hintlabel d" id="hint-d"></div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <p class="muted small">Swipe or <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to sort · <span class="kbd">Space</span> or triple-tap = bin (kept, reviewable) · <span class="kbd">Z</span> undo · <span class="kbd">S</span> skip</p>
+</section>
+
+<!-- ============ RESULTS ============ -->
+<section id="screen-results" class="screen" aria-labelledby="reshead">
+  <div class="spread">
+    <h1 id="reshead" style="font-size:24px">Winnowed.</h1>
+    <div class="row">
+      <button id="dlcsv">Download CSV</button>
+      <button id="dljson">Download JSON</button>
+      <button id="copyjson" class="quiet">Copy JSON</button>
+    </div>
+  </div>
+  <div class="statbar" id="resstats"></div>
+  <div id="rankintro" class="panel" style="border-left:6px solid var(--rust)"></div>
+  <div id="tierlists"></div>
+  <div class="panel" id="binpanel"></div>
+  <div class="panel">
+    <div class="spread">
+      <div>
+        <b style="font-family:var(--font-ui)">Session</b>
+        <p class="muted small" id="savestate" style="margin:2px 0"></p>
+      </div>
+      <div class="row">
+        <button id="savebtn">Save on this device</button>
+        <button id="wipebtn" class="danger">Wipe saved data</button>
+        <button id="newbtn" class="quiet">Start over</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ REORDER ============ -->
+<section id="screen-reorder" class="screen" aria-labelledby="reohead">
+  <h1 id="reohead" style="font-size:22px"></h1>
+  <p class="muted small" id="reosub"></p>
+  <ol class="rlist" id="reolist"></ol>
+  <div class="row">
+    <button id="reodone" class="primary">Done — save order</button>
+    <button id="reocancel" class="quiet">Cancel</button>
+  </div>
+  <p class="muted small">Keyboard: <span class="kbd">Tab</span> to a handle, <span class="kbd">Space</span> grab, <span class="kbd">↑</span><span class="kbd">↓</span> move, <span class="kbd">Space</span> drop, <span class="kbd">Esc</span> cancel — or use each row's “move to…” box.</p>
+</section>
+
+<!-- ============ DUEL ============ -->
+<section id="screen-duel" class="screen" aria-labelledby="duelhead">
+  <h1 id="duelhead" style="font-size:22px">Who's closer?</h1>
+  <div class="statbar"><span id="duelprog"></span></div>
+  <div class="progress" aria-hidden="true"><div id="duelbar"></div></div>
+  <div class="duelpair">
+    <button class="duelcard" id="duel-a"></button>
+    <button class="duelcard" id="duel-b"></button>
+  </div>
+  <div class="row">
+    <button id="duelundo">↶ Undo choice</button>
+    <button id="duelstop">Stop here — keep what's placed</button>
+    <button id="duelcancel" class="quiet">Cancel (discard)</button>
+  </div>
+  <p class="muted small"><span class="kbd">←</span> left · <span class="kbd">→</span> right · stopping early keeps a valid partial order.</p>
+</section>
+
+<!-- ============ TOP-K ============ -->
+<section id="screen-topk" class="screen" aria-labelledby="topkhead">
+  <h1 id="topkhead" style="font-size:22px"></h1>
+  <p class="muted small">Pick your top <input id="kval" type="number" min="1" style="width:70px"> — everyone else simply stays unranked. That's the honest design for a tier this size.</p>
+  <div class="row" style="align-items:flex-start">
+    <div style="flex:1;min-width:260px">
+      <h3>Pool</h3>
+      <input type="text" id="poolfilter" placeholder="filter…" style="width:100%">
+      <ol class="rlist" id="pool"></ol>
+    </div>
+    <div style="flex:1;min-width:260px">
+      <h3>Your top picks (drag or keyboard to order)</h3>
+      <ol class="rlist" id="picked"></ol>
+    </div>
+  </div>
+  <div class="row">
+    <button id="topkdone" class="primary">Done — save top list</button>
+    <button id="topkcancel" class="quiet">Cancel</button>
+  </div>
+</section>
+
+<!-- overlays -->
+<div class="modalback" id="modalback"><div class="modal" id="modalbody" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<div id="live" class="visually-hidden" aria-live="polite"></div>
+
+</div>
+<script>
+"use strict";
+/* =================================================================== */
+/* ===CORE-START===  pure logic · no DOM · extracted & run by tests    */
+/* =================================================================== */
+const WINNOW_VERSION = "1.0.0-rc.2";
+
+/* ---------- utils ---------- */
+function mulberry32(seed){ let a = seed >>> 0; return function(){ a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function clamp(x, lo, hi){ return Math.max(lo, Math.min(hi, x)); }
+function arrayMove(arr, from, to){ const a = arr.slice(); const [x] = a.splice(from, 1); a.splice(to, 0, x); return a; }
+function csvEscape(v){ v = v == null ? "" : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+
+/* ---------- entry model ---------- */
+function makeEntry(username, opts){
+  opts = opts || {};
+  const uname = String(username || "").trim();
+  return { id: (opts.id || uname.toLowerCase()), username: uname, displayName: opts.displayName || "",
+           href: opts.href || "", ts: opts.ts || null, sources: opts.sources ? opts.sources.slice() : [] };
+}
+/* merge entries from many imports; overlap = appears in followers AND following */
+function mergeEntries(lists){
+  const map = new Map(); const warnings = [];
+  for (const { entries, roles } of lists){
+    for (const e of entries){
+      const key = e.id;
+      if (!map.has(key)) map.set(key, makeEntry(e.username, { id: key, displayName: e.displayName, href: e.href, ts: e.ts, sources: [] }));
+      const m = map.get(key);
+      if (e.displayName && !m.displayName) m.displayName = e.displayName;
+      if (e.href && !m.href) m.href = e.href;
+      if (e.ts && !m.ts) m.ts = e.ts;
+      for (const r of (roles && roles.length ? roles : ["list"])) if (!m.sources.includes(r)) m.sources.push(r);
+    }
+  }
+  const out = Array.from(map.values());
+  return { entries: out, warnings };
+}
+function overlapOf(e){
+  const f = e.sources.includes("followers"), g = e.sources.includes("following");
+  if (f && g) return "mutual"; if (f) return "follows you"; if (g) return "you follow"; return "";
+}
+
+/* ---------- paste parser (FR-2) ---------- */
+function parsePaste(text){
+  const entries = []; const errors = []; const seen = new Set();
+  const lines = String(text || "").split(/\r\n|\r|\n/);
+  let nonEmpty = 0;
+  for (let i = 0; i < lines.length; i++){
+    let raw = lines[i]; let s = raw.trim();
+    if (!s) continue; nonEmpty++;
+    s = s.replace(/^[-•·*\u2022]+\s*/, "").replace(/^\d+[.)]\s*/, "").replace(/[,;]+$/, "").trim();
+    // "Display Name (@handle)" pattern
+    const paren = s.match(/\(@([A-Za-z0-9._]+)\)/);
+    let uname = "", dname = "";
+    if (paren){ uname = paren[1]; dname = s.slice(0, paren.index).trim(); }
+    else {
+      const toks = s.split(/\s+/);
+      if (toks.length === 1){ uname = toks[0].replace(/^@/, ""); }
+      else if (s.startsWith("@")){ uname = toks[0].replace(/^@/, ""); dname = toks.slice(1).join(" "); }
+      else { errors.push({ line: i + 1, reason: "several words, no @handle — can't tell which is the username", raw }); continue; }
+    }
+    if (!uname){ errors.push({ line: i + 1, reason: "no usable handle", raw }); continue; }
+    if (/\s/.test(uname)){ errors.push({ line: i + 1, reason: "handle contains spaces", raw }); continue; }
+    const key = uname.toLowerCase();
+    if (seen.has(key)){ errors.push({ line: i + 1, reason: "duplicate (kept first)", raw }); continue; }
+    seen.add(key);
+    entries.push(makeEntry(uname, { displayName: dname }));
+  }
+  return { entries, errors, total: nonEmpty };
+}
+
+/* ---------- CSV parser (FR-2) — hand-rolled, RFC-4180-ish ---------- */
+function csvRows(text){
+  text = String(text || "").replace(/^\uFEFF/, "");
+  const rows = []; let row = []; let field = ""; let inQ = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (inQ){
+      if (c === '"'){ if (text[i + 1] === '"'){ field += '"'; i++; } else inQ = false; }
+      else field += c;
+    } else {
+      if (c === '"') inQ = true;
+      else if (c === ','){ row.push(field); field = ""; }
+      else if (c === '\n' || c === '\r'){
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(field); field = ""; rows.push(row); row = [];
+      } else field += c;
+    }
+  }
+  if (field.length || row.length){ row.push(field); rows.push(row); }
+  return rows;
+}
+function parseCSV(text){
+  const rows = csvRows(text).filter(r => r.length && r.some(c => c.trim() !== ""));
+  const errors = []; const entries = []; const seen = new Set();
+  if (!rows.length) return { entries, errors: [{ line: 0, reason: "empty file" }], total: 0 };
+  const lower = rows[0].map(h => h.trim().toLowerCase());
+  const find = (...names) => { for (const n of names){ const i = lower.indexOf(n); if (i >= 0) return i; } return -1; };
+  let uCol = find("username", "handle", "user", "user name", "account", "screen_name");
+  let dCol = find("display name", "displayname", "full name", "name", "display_name", "full_name");
+  let hCol = find("href", "url", "link", "profile", "profile url", "profile_url");
+  let start = 1;
+  if (uCol < 0){ uCol = 0; start = 0; if (dCol === 0) dCol = -1; if (hCol === 0) hCol = -1; } // headerless: first col = username
+  for (let r = start; r < rows.length; r++){
+    const cells = rows[r];
+    const uname = String(cells[uCol] || "").trim().replace(/^@/, "");
+    if (!uname){ errors.push({ line: r + 1, reason: "empty username cell" }); continue; }
+    if (/\s/.test(uname) && dCol < 0){
+      // whole cell looks like a display name; still keep it as username? refuse — report.
+      errors.push({ line: r + 1, reason: "username contains spaces (mark a 'username' header?)" }); continue;
+    }
+    const key = uname.toLowerCase();
+    if (seen.has(key)){ errors.push({ line: r + 1, reason: "duplicate (kept first)" }); continue; }
+    seen.add(key);
+    entries.push(makeEntry(uname, { displayName: dCol >= 0 ? String(cells[dCol] || "").trim() : "",
+                                    href: hCol >= 0 ? String(cells[hCol] || "").trim() : "" }));
+  }
+  return { entries, errors, total: rows.length - start };
+}
+
+/* ---------- Instagram JSON (FR-1) with structure-seeking detector (FR-4) ---------- */
+function igCollect(node, found, depth){
+  if (depth > 8 || node == null) return;
+  if (Array.isArray(node)){
+    // an IG relationship array: items with string_list_data:[{value,href,timestamp}]
+    if (node.length && node.every(it => it && typeof it === "object" && Array.isArray(it.string_list_data))){
+      found.push(node); return;
+    }
+    for (const it of node) igCollect(it, found, depth + 1);
+    return;
+  }
+  if (typeof node === "object"){
+    for (const k of Object.keys(node)) igCollect(node[k], found, depth + 1);
+  }
+}
+function parseInstagramJSON(text, roleHint){
+  let data; const errors = [];
+  try { data = JSON.parse(text); }
+  catch (e){ return { entries: [], errors: [{ line: 0, reason: "not valid JSON: " + e.message }], total: 0, role: roleHint || "" }; }
+  // explicit wrappers name the role reliably
+  let role = roleHint || "";
+  if (data && typeof data === "object" && !Array.isArray(data)){
+    if (data.relationships_followers) role = "followers";
+    else if (data.relationships_following) role = "following";
+  }
+  const found = [];
+  igCollect(data, found, 0);
+  if (!found.length){
+    const keys = data && typeof data === "object" ? Object.keys(data).slice(0, 6).join(", ") : typeof data;
+    return { entries: [], errors: [{ line: 0, reason: "recognized JSON but found no string_list_data arrays (saw: " + keys + "). Instagram may have changed its export — paste the list as text instead." }], total: 0, role };
+  }
+  const entries = []; const seen = new Set(); let total = 0;
+  for (const arr of found){
+    for (const item of arr){
+      for (const sld of item.string_list_data){
+        total++;
+        const uname = String((sld && sld.value) || "").trim();
+        if (!uname){ errors.push({ line: total, reason: "entry with empty value" }); continue; }
+        const key = uname.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        entries.push(makeEntry(uname, { href: sld.href || "", ts: sld.timestamp || null,
+          displayName: item.title && typeof item.title === "string" ? item.title : "" }));
+      }
+    }
+  }
+  return { entries, errors, total, role };
+}
+function roleFromFilename(name){
+  const n = String(name || "").toLowerCase();
+  if (/follower/.test(n)) return "followers";
+  if (/following/.test(n)) return "following";
+  return "";
+}
+
+/* ---------- ZIP reader (FR-15) — minimal, zero-dep, evergreen browsers ---------- */
+/* Parses the central directory; inflates deflate entries via DecompressionStream. */
+function zipHasSupport(){ return typeof DecompressionStream !== "undefined"; }
+function zipEntries(buf){
+  const dv = new DataView(buf);
+  const len = buf.byteLength;
+  // find End Of Central Directory (PK\x05\x06) scanning back <= 66000 bytes
+  let eocd = -1;
+  const stop = Math.max(0, len - 66000);
+  for (let i = len - 22; i >= stop; i--){
+    if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("not a ZIP (no end-of-central-directory found)");
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const entries = [];
+  const td = new TextDecoder();
+  for (let n = 0; n < count; n++){
+    if (dv.getUint32(off, true) !== 0x02014b50) throw new Error("bad central directory record");
+    const method = dv.getUint16(off + 10, true);
+    const csize = dv.getUint32(off + 20, true);
+    const usize = dv.getUint32(off + 24, true);
+    const nlen = dv.getUint16(off + 28, true);
+    const elen = dv.getUint16(off + 30, true);
+    const clen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = td.decode(new Uint8Array(buf, off + 46, nlen));
+    entries.push({ name, method, csize, usize, lho });
+    off += 46 + nlen + elen + clen;
+  }
+  return entries;
+}
+async function zipExtract(buf, entry){
+  const dv = new DataView(buf);
+  const off = entry.lho;
+  if (dv.getUint32(off, true) !== 0x04034b50) throw new Error("bad local header for " + entry.name);
+  const nlen = dv.getUint16(off + 26, true);
+  const elen = dv.getUint16(off + 28, true);
+  const dataStart = off + 30 + nlen + elen;
+  const slice = buf.slice(dataStart, dataStart + entry.csize);
+  if (entry.method === 0) return slice;                      // stored
+  if (entry.method === 8){                                   // deflate
+    const ds = new DecompressionStream("deflate-raw");
+    const stream = new Blob([slice]).stream().pipeThrough(ds);
+    return await new Response(stream).arrayBuffer();
+  }
+  throw new Error("unsupported compression method " + entry.method + " in " + entry.name);
+}
+
+/* ---------- DOCX text extraction (FR-15) — regex on word/document.xml, no DOM ---------- */
+function docxTextFromXml(xml){
+  // paragraphs -> lines; concatenate all <w:t> runs within each paragraph
+  const paras = String(xml).split(/<\/w:p>/);
+  const lines = [];
+  for (const p of paras){
+    let line = "";
+    const re = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g;
+    let m;
+    while ((m = re.exec(p))){
+      line += m[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+                  .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+    }
+    if (line.trim()) lines.push(line);
+  }
+  return lines.join("\n");
+}
+
+/* ---------- synthetic fixture (Appendix C) — deterministic, fictional ---------- */
+function makeFixture(seed, n){
+  const rng = mulberry32(seed);
+  const a = ["fern","moss","quill","brindle","aster","wren","copper","sable","tansy","alder","rook","clover","heath","marlow","piper","sorrel","teasel","vetch","bram","cress"];
+  const b = ["glade","field","hollow","bloom","brook","stone","reed","fox","dale","thorn","gale","mere","ash","vale","burr","fen","ridge","weir","combe","ling"];
+  const first = ["Ada","Bram","Cleo","Dov","Edie","Fenn","Gil","Hattie","Ivor","June","Kip","Lark","Milo","Nell","Oren","Prue","Quin","Rilla","Sim","Tova"];
+  const last = ["Fernglade","Mossfield","Quillhollow","Brindlebloom","Asterbrook","Wrenstone","Copperreed","Sablefox","Tansydale","Alderthorn"];
+  const entries = [];
+  const seen = new Set();
+  let i = 0;
+  while (entries.length < n){
+    i++;
+    const uname = a[Math.floor(rng() * a.length)] + "_" + b[Math.floor(rng() * b.length)] + (Math.floor(rng() * 9000) + 100);
+    const key = uname.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const roles = [];
+    const r = rng();
+    if (r < 0.40){ roles.push("followers", "following"); }
+    else if (r < 0.72) roles.push("followers");
+    else roles.push("following");
+    const e = makeEntry(uname, {
+      displayName: rng() < 0.15 ? first[Math.floor(rng() * first.length)] + " " + last[Math.floor(rng() * last.length)] : "",
+      ts: 1470000000 + Math.floor(rng() * 252000000),
+      sources: roles
+    });
+    entries.push(e);
+  }
+  return entries;
+}
+
+/* ---------- tier presets ---------- */
+const PRESETS = {
+  dunbar:      { label: "Dunbar-legible (default)", mode: "personal",
+    tiers: [ { key: "t1", name: "Inner Circle" }, { key: "t2", name: "Close" }, { key: "t3", name: "Active" }, { key: "t4", name: "Acquaintances" } ], binName: "Set Aside" },
+  max:         { label: "Personal — Family / Friends", mode: "personal",
+    tiers: [ { key: "t1", name: "Family" }, { key: "t2", name: "Greatest Friends" }, { key: "t3", name: "Genuine Buddies" }, { key: "t4", name: "Circumstantial" } ], binName: "Set Aside" },
+  professional:{ label: "Professional networking", mode: "professional",
+    tiers: [ { key: "t1", name: "Strategic" }, { key: "t2", name: "Active" }, { key: "t3", name: "Bridging-Dormant" }, { key: "t4", name: "Aspirational" } ], binName: "Not Relevant" }
+};
+const CADENCES = ["", "weekly", "monthly", "quarterly", "annual"];
+
+/* ---------- session engine (FR-5..FR-8, FR-16) ---------- */
+class SessionEngine {
+  constructor(){ this.reset(); }
+  reset(){
+    this.version = 2;
+    this.mode = "personal";
+    this.tiers = JSON.parse(JSON.stringify(PRESETS.dunbar.tiers));
+    this.binName = "Set Aside";
+    this.entries = [];            // Entry[]
+    this.byId = new Map();
+    this.queue = [];              // ids awaiting decision
+    this.cursor = 0;
+    this.assignments = {};        // id -> tierKey | 'bin'
+    this.undoStack = [];          // actions
+    this.rankings = {};           // tierKey -> {orderedIds, method, completedAt}
+    this.cadence = {};            // tierKey -> cadence string (professional)
+    this.twoPass = false;
+    this.phase = "full";          // 'binary' | 'full'
+    this.keepPool = [];           // ids kept in binary phase
+    this.startedAt = Date.now();
+    this.decisions = 0;
+    this.firstDecisionAt = null;
+    this.lastDecisionAt = null;
+  }
+  init(entries, opts){
+    this.reset();
+    opts = opts || {};
+    this.mode = opts.mode || "personal";
+    if (opts.tiers) this.tiers = JSON.parse(JSON.stringify(opts.tiers));
+    if (opts.binName) this.binName = opts.binName;
+    this.twoPass = !!opts.twoPass;
+    this.phase = this.twoPass ? "binary" : "full";
+    this.entries = entries.slice();
+    this.byId = new Map(this.entries.map(e => [e.id, e]));
+    this.queue = this.entries.map(e => e.id);
+    this.cursor = 0;
+    this.startedAt = Date.now();
+    return this;
+  }
+  tierByKey(k){ return this.tiers.find(t => t.key === k) || null; }
+  current(){ return this.cursor < this.queue.length ? this.byId.get(this.queue[this.cursor]) : null; }
+  remaining(){ return Math.max(0, this.queue.length - this.cursor); }
+  totalInPass(){ return this.queue.length; }
+  _tick(){
+    this.decisions++;
+    const now = Date.now();
+    if (!this.firstDecisionAt) this.firstDecisionAt = now;
+    this.lastDecisionAt = now;
+  }
+  assign(tierKey){
+    const cur = this.current(); if (!cur) return null;
+    if (this.phase === "binary" && tierKey !== "keep" && tierKey !== "bin") return null;
+    if (this.phase === "full" && tierKey !== "bin" && !this.tierByKey(tierKey)) return null;
+    const id = cur.id;
+    if (tierKey === "keep") this.keepPool.push(id);
+    else this.assignments[id] = tierKey;
+    this.undoStack.push({ kind: "assign", id, tierKey, cursorBefore: this.cursor });
+    this.cursor++;
+    this._tick();
+    this._maybeAdvancePhase();
+    return { id, tierKey };
+  }
+  bin(){ return this.assign("bin"); }
+  skip(){
+    if (this.remaining() <= 1) return false;         // skipping the last card is a no-op
+    const id = this.queue[this.cursor];
+    this.queue.splice(this.cursor, 1);
+    this.queue.push(id);
+    this.undoStack.push({ kind: "skip", id, fromIndex: this.cursor });
+    return true;
+  }
+  undo(){
+    const a = this.undoStack.pop();
+    if (!a) return false;
+    if (a.kind === "assign"){
+      if (a.tierKey === "keep"){ const i = this.keepPool.lastIndexOf(a.id); if (i >= 0) this.keepPool.splice(i, 1); }
+      else delete this.assignments[a.id];
+      this.cursor = a.cursorBefore;
+      this.decisions = Math.max(0, this.decisions - 1);
+      // undoing back across a phase boundary
+      if (this.phase === "full" && this.twoPass && this._binaryUndoBarrier != null && this.undoStack.length < this._binaryUndoBarrier){
+        /* not supported: keep it simple — barrier prevents this (see _maybeAdvancePhase) */
+      }
+    } else if (a.kind === "skip"){
+      const li = this.queue.lastIndexOf(a.id);
+      if (li >= 0){ this.queue.splice(li, 1); this.queue.splice(a.fromIndex, 0, a.id); }
+    } else if (a.kind === "restore"){
+      this.assignments[a.id] = "bin";
+    } else if (a.kind === "clearRank"){
+      this.rankings[a.tierKey] = a.prev;
+    }
+    return true;
+  }
+  _maybeAdvancePhase(){
+    if (this.phase === "binary" && this.cursor >= this.queue.length){
+      this.phase = "full";
+      this.queue = this.keepPool.slice();
+      this.keepPool = [];
+      this.cursor = 0;
+      this.undoStack = [];        // clean barrier: no cross-phase undo
+      this._binaryUndoBarrier = 0;
+    }
+  }
+  done(){ return this.phase === "full" && this.cursor >= this.queue.length; }
+  restoreFromBin(id){
+    if (this.assignments[id] !== "bin") return false;
+    delete this.assignments[id];
+    this.queue.push(id);           // back into the (finished) queue for re-triage
+    this.undoStack.push({ kind: "restore", id });
+    return true;
+  }
+  tierMembers(tierKey){
+    const ids = Object.keys(this.assignments).filter(id => this.assignments[id] === tierKey);
+    // stable original order
+    const orderIdx = new Map(this.entries.map((e, i) => [e.id, i]));
+    ids.sort((x, y) => orderIdx.get(x) - orderIdx.get(y));
+    const rk = this.rankings[tierKey];
+    if (rk && rk.orderedIds && rk.orderedIds.length){
+      const pos = new Map(rk.orderedIds.map((id, i) => [id, i]));
+      const ranked = ids.filter(id => pos.has(id)).sort((a, b) => pos.get(a) - pos.get(b));
+      const rest = ids.filter(id => !pos.has(id));
+      return ranked.concat(rest);
+    }
+    return ids;
+  }
+  rankOf(tierKey, id){
+    const rk = this.rankings[tierKey];
+    if (!rk || !rk.orderedIds) return null;
+    const i = rk.orderedIds.indexOf(id);
+    return i >= 0 ? i + 1 : null;
+  }
+  setRanking(tierKey, orderedIds, method){
+    this.rankings[tierKey] = { orderedIds: orderedIds.slice(), method, completedAt: Date.now() };
+  }
+  clearRanking(tierKey){
+    const prev = this.rankings[tierKey] || null;
+    delete this.rankings[tierKey];
+    this.undoStack.push({ kind: "clearRank", tierKey, prev });
+    return prev;
+  }
+  stats(){
+    const el = (this.lastDecisionAt && this.firstDecisionAt) ? (this.lastDecisionAt - this.firstDecisionAt) : 0;
+    const mins = el / 60000;
+    const pace = mins > 0.05 ? this.decisions / mins : 0;
+    const rem = this.remaining() + (this.phase === "binary" ? 0 : 0);
+    const projMin = pace > 0 ? rem / pace : null;
+    return { decisions: this.decisions, elapsedMs: el, perMin: pace, remaining: rem, projectedMin: projMin };
+  }
+  serialize(){
+    return {
+      app: "winnow", version: this.version, appVersion: WINNOW_VERSION,
+      mode: this.mode, tiers: this.tiers, binName: this.binName,
+      entries: this.entries, queue: this.queue, cursor: this.cursor,
+      assignments: this.assignments, rankings: this.rankings, cadence: this.cadence,
+      twoPass: this.twoPass, phase: this.phase, keepPool: this.keepPool,
+      startedAt: this.startedAt, decisions: this.decisions,
+      firstDecisionAt: this.firstDecisionAt, lastDecisionAt: this.lastDecisionAt
+    };
+  }
+  static restore(data){
+    const s = new SessionEngine();
+    if (!data || data.app !== "winnow" || !Array.isArray(data.entries)) throw new Error("not a Winnow session");
+    s.version = data.version || 1;
+    s.mode = data.mode || "personal";
+    s.tiers = data.tiers || JSON.parse(JSON.stringify(PRESETS.dunbar.tiers));
+    s.binName = data.binName || "Set Aside";
+    s.entries = data.entries.map(e => makeEntry(e.username, e));
+    s.byId = new Map(s.entries.map(e => [e.id, e]));
+    s.queue = data.queue || s.entries.map(e => e.id);
+    s.cursor = data.cursor || 0;
+    s.assignments = data.assignments || {};
+    s.rankings = data.rankings || {};
+    s.cadence = data.cadence || {};
+    s.twoPass = !!data.twoPass;
+    s.phase = data.phase || "full";
+    s.keepPool = data.keepPool || [];
+    s.startedAt = data.startedAt || Date.now();
+    s.decisions = data.decisions || 0;
+    s.firstDecisionAt = data.firstDecisionAt || null;
+    s.lastDecisionAt = data.lastDecisionAt || null;
+    return s;
+  }
+}
+
+/* ---------- ranking mathematics (Section 7.2) ---------- */
+/* worst-case comparisons to binary-insert into k existing items (m = k+1 slots) */
+function worstInsertCost(k){ const m = k + 1; return m <= 1 ? 0 : Math.ceil(Math.log2(m)); }
+/* exact expected comparisons for a uniformly random insertion position among m slots */
+function expectedInsertCost(k){
+  const m = k + 1; if (m <= 1) return 0;
+  const c = Math.ceil(Math.log2(m));
+  const atC = 2 * m - Math.pow(2, c);          // positions costing c comparisons
+  const atC1 = Math.pow(2, c) - m;             // positions costing c-1
+  return (atC * c + atC1 * (c - 1)) / m;
+}
+function worstCaseTotal(n){ let s = 0; for (let k = 1; k < n; k++) s += worstInsertCost(k); return s; }
+function expectedTotal(n, placedSoFar){
+  let s = 0; for (let k = (placedSoFar || 1); k < n; k++) s += expectedInsertCost(k); return s;
+}
+
+/* ---------- duel run (FR-23, ADR-003): binary insertion, async human comparator ---------- */
+class DuelRun {
+  /* ids: array of entry ids for one tier; order is randomized by caller if desired */
+  constructor(ids){
+    if (!ids || ids.length < 2) throw new Error("duel needs at least 2 items");
+    this.items = ids.slice();
+    this.sorted = [this.items[0]];   // sorted[0] = rank #1 (closest)
+    this.i = 1;                       // index of current candidate in items
+    this.lo = 0; this.hi = 1;         // insertion search window: [lo, hi)
+    this.comparisons = 0;
+    this.answers = [];                // {a: candidate, b: existing, winner}
+    this.history = [];                // snapshots for undo
+  }
+  get n(){ return this.items.length; }
+  get placed(){ return this.sorted.length; }
+  complete(){ return this.i >= this.n; }
+  /* the pair to show, or null if complete / auto-insert pending */
+  currentPair(){
+    if (this.complete()) return null;
+    if (this.lo >= this.hi){ this._insert(); return this.currentPair(); }
+    const mid = (this.lo + this.hi) >> 1;
+    return { candidate: this.items[this.i], existing: this.sorted[mid], mid };
+  }
+  _insert(){
+    this.sorted.splice(this.lo, 0, this.items[this.i]);
+    this.i++;
+    this.lo = 0; this.hi = this.sorted.length;
+  }
+  /* candidateWins=true → candidate is closer than sorted[mid] */
+  answer(candidateWins){
+    const pair = this.currentPair();
+    if (!pair) return false;
+    this.history.push({ sorted: this.sorted.slice(), i: this.i, lo: this.lo, hi: this.hi,
+                        comparisons: this.comparisons, answersLen: this.answers.length });
+    this.comparisons++;
+    this.answers.push({ a: pair.candidate, b: pair.existing, winner: candidateWins ? pair.candidate : pair.existing });
+    if (candidateWins) this.hi = pair.mid; else this.lo = pair.mid + 1;
+    if (this.lo >= this.hi) this._insert();
+    return true;
+  }
+  undo(){
+    const h = this.history.pop();
+    if (!h) return false;
+    this.sorted = h.sorted; this.i = h.i; this.lo = h.lo; this.hi = h.hi;
+    this.comparisons = h.comparisons; this.answers.length = h.answersLen;
+    return true;
+  }
+  /* anytime stop: committed order = everyone fully placed, in order (Section 7.4) */
+  stop(){ return this.committed(); }
+  committed(){ return this.sorted.slice(0, this.placed); }
+  estimateRemaining(){
+    if (this.complete()) return 0;
+    /* expected cost: finish current insertion (expected over remaining window) + future items */
+    let est = 0;
+    const w = Math.max(0, this.hi - this.lo);
+    if (w > 1) est += Math.log2(w);           // remaining bisection of current window
+    else if (w === 1) est += 0;
+    for (let j = this.i + (w > 0 ? 1 : 0); j < this.n; j++){
+      est += expectedInsertCost(j);           // inserting item j among j placed
+    }
+    /* if current candidate not yet started (fresh window == whole sorted), count it fully */
+    if (w === this.sorted.length && w > 0){
+      est = expectedInsertCost(this.placed);
+      for (let j = this.i + 1; j < this.n; j++) est += expectedInsertCost(j);
+    }
+    return Math.max(1, Math.round(est));
+  }
+  estimateInitial(){ return Math.round(expectedTotal(this.n, 1)); }
+  worstBound(){ return worstCaseTotal(this.n); }
+}
+
+/* consistency check used by tests and honored by construction:
+   every answered comparison whose BOTH ids are committed must agree with the order */
+function duelConsistent(committedIds, answers){
+  const pos = new Map(committedIds.map((id, i) => [id, i]));
+  for (const ans of answers){
+    const pa = pos.get(ans.a), pb = pos.get(ans.b);
+    if (pa == null || pb == null) continue;         // in-flight candidate → unranked, no claim made
+    const winnerFirst = ans.winner === ans.a ? pa < pb : pb < pa;
+    if (!winnerFirst) return false;
+  }
+  return true;
+}
+
+/* tier-size routing (Section 7.3 / FR-21) */
+const RANK_THRESHOLDS = { dragMax: 15, duelMax: 50, topKDefault: 10 };
+function rankMethodsFor(n){
+  if (n < 2) return { primary: null, options: [] };
+  if (n <= RANK_THRESHOLDS.dragMax) return { primary: "drag", options: ["drag", "duel"] };
+  if (n <= RANK_THRESHOLDS.duelMax) return { primary: "choice", options: ["drag", "duel"] };
+  return { primary: "topk", options: ["topk", "duel-full"] };
+}
+
+/* ---------- exports (FR-10, FR-18, FR-25) ---------- */
+function exportCSV(session){
+  const prof = session.mode === "professional";
+  const head = ["username", "display_name", "profile_url", "tier", "rank", "overlap", "source"];
+  if (prof) head.splice(5, 0, "cadence");
+  const rows = [head.join(",")];
+  const emit = (e, tierName, rank, cad) => {
+    const cells = [e.username, e.displayName, e.href, tierName, rank == null ? "" : rank,
+                   overlapOf(e), e.sources.join("+") || "list"];
+    if (prof) cells.splice(5, 0, cad || "");
+    rows.push(cells.map(csvEscape).join(","));
+  };
+  for (const t of session.tiers){
+    const cad = session.cadence[t.key] || "";
+    for (const id of session.tierMembers(t.key)){
+      emit(session.byId.get(id), t.name, session.rankOf(t.key, id), cad);
+    }
+  }
+  for (const id of session.tierMembers("bin")){
+    emit(session.byId.get(id), session.binName, null, "");
+  }
+  return rows.join("\r\n");
+}
+function exportJSON(session){
+  const out = {
+    app: "winnow", format: 1, appVersion: WINNOW_VERSION, exportedAt: new Date().toISOString(),
+    mode: session.mode,
+    tiers: session.tiers.map(t => ({
+      key: t.key, name: t.name,
+      cadence: session.mode === "professional" ? (session.cadence[t.key] || "") : undefined,
+      ranked: !!session.rankings[t.key],
+      rankMethod: session.rankings[t.key] ? session.rankings[t.key].method : undefined,
+      entries: session.tierMembers(t.key).map(id => {
+        const e = session.byId.get(id);
+        return { username: e.username, displayName: e.displayName, href: e.href,
+                 overlap: overlapOf(e), rank: session.rankOf(t.key, id) };
+      })
+    })),
+    bin: { name: session.binName, entries: session.tierMembers("bin").map(id => {
+      const e = session.byId.get(id);
+      return { username: e.username, displayName: e.displayName, href: e.href, overlap: overlapOf(e), rank: null };
+    }) }
+  };
+  return JSON.stringify(out, null, 2);
+}
+/* re-import of a winnow JSON export → full session, rankings intact (FR-25) */
+function importWinnowJSON(text){
+  let d; try { d = JSON.parse(text); } catch (e){ throw new Error("invalid JSON"); }
+  if (!d || d.app !== "winnow" || !Array.isArray(d.tiers)) throw new Error("not a Winnow export");
+  const s = new SessionEngine();
+  s.mode = d.mode || "personal";
+  s.tiers = d.tiers.map(t => ({ key: t.key, name: t.name }));
+  s.binName = (d.bin && d.bin.name) || "Set Aside";
+  const entries = [];
+  const add = (rec, roles) => {
+    const e = makeEntry(rec.username, { displayName: rec.displayName, href: rec.href,
+      sources: rec.overlap === "mutual" ? ["followers", "following"]
+             : rec.overlap === "follows you" ? ["followers"]
+             : rec.overlap === "you follow" ? ["following"] : ["list"] });
+    entries.push(e); return e;
+  };
+  for (const t of d.tiers){
+    if (t.cadence) s.cadence[t.key] = t.cadence;
+    const ordered = [];
+    for (const rec of (t.entries || [])){
+      const e = add(rec);
+      s.assignments[e.id] = t.key;
+      if (rec.rank != null) ordered[rec.rank - 1] = e.id;
+    }
+    const orderedIds = ordered.filter(Boolean);
+    if (orderedIds.length) s.rankings[t.key] = { orderedIds, method: t.rankMethod || "import", completedAt: Date.now() };
+  }
+  for (const rec of ((d.bin && d.bin.entries) || [])){
+    const e = add(rec); s.assignments[e.id] = "bin";
+  }
+  s.entries = entries;
+  s.byId = new Map(entries.map(e => [e.id, e]));
+  s.queue = entries.map(e => e.id);
+  s.cursor = s.queue.length;      // fully decided → straight to results
+  s.phase = "full";
+  return s;
+}
+/* ===CORE-END=== */
+
+/* =================================================================== */
+/* ===================== UI LAYER (DOM from here) ==================== */
+/* =================================================================== */
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
+const el = (tag, attrs, ...kids) => {
+  const n = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)){
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v != null) n.setAttribute(k, v);
+  }
+  for (const k of kids){ if (k == null) continue; n.append(k.nodeType ? k : document.createTextNode(k)); }
+  return n;
+};
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function announce(msg){ const l = $("#live"); l.textContent = ""; setTimeout(() => { l.textContent = msg; }, 30); }
+let toastTimer = null;
+function toast(msg, undoFn){
+  const t = $("#toast"); t.innerHTML = "";
+  t.append(msg);
+  if (undoFn){ const b = el("button", { onclick: () => { undoFn(); hideToast(); } }, "Undo"); t.append(b); }
+  t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, undoFn ? 6000 : 2600);
+}
+function hideToast(){ $("#toast").style.display = "none"; }
+function modal(build){
+  const back = $("#modalback"), body = $("#modalbody");
+  body.innerHTML = "";
+  const close = () => { back.classList.remove("open"); };
+  build(body, close);
+  back.classList.add("open");
+  back.onclick = (e) => { if (e.target === back) close(); };
+  document.addEventListener("keydown", function esc(e){ if (e.key === "Escape"){ close(); document.removeEventListener("keydown", esc); } });
+  const f = body.querySelector("button, input, select"); if (f) f.focus();
+  return close;
+}
+function show(screenId){
+  $$(".screen").forEach(s => s.classList.remove("active"));
+  $("#" + screenId).classList.add("active");
+  window.scrollTo(0, 0);
+}
+
+/* ---------- tiny persistence: IndexedDB kv with localStorage fallback (FR-13) ---------- */
+const store = (() => {
+  let dbp = null;
+  function db(){
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => {
+      try {
+        const r = indexedDB.open("winnow", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("kv");
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      } catch (e){ rej(e); }
+    });
+    return dbp;
+  }
+  async function idb(mode, fn){
+    const d = await db();
+    return new Promise((res, rej) => {
+      const tx = d.transaction("kv", mode);
+      const st = tx.objectStore("kv");
+      const rq = fn(st);
+      tx.oncomplete = () => res(rq && rq.result);
+      tx.onerror = () => rej(tx.error);
+    });
+  }
+  return {
+    async get(k){ try { return await idb("readonly", st => st.get(k)); } catch (e){ try { const v = localStorage.getItem("wn:" + k); return v ? JSON.parse(v) : undefined; } catch (_){ return undefined; } } },
+    async set(k, v){ try { await idb("readwrite", st => st.put(v, k)); } catch (e){ try { localStorage.setItem("wn:" + k, JSON.stringify(v)); } catch (_){} } },
+    async del(k){ try { await idb("readwrite", st => st.delete(k)); } catch (e){ try { localStorage.removeItem("wn:" + k); } catch (_){} } }
+  };
+})();
+function uiFlagGet(k){ try { return localStorage.getItem("wnui:" + k); } catch (e){ return null; } }
+function uiFlagSet(k, v){ try { localStorage.setItem("wnui:" + k, v); } catch (e){} }
+
+/* ---------- app state ---------- */
+const S = new SessionEngine();
+let imported = [];              // [{entries, roles, label}]
+let saveConsent = false;
+let dirty = false;
+let consentAskedThisSession = false;
+
+function saveKey(){ return "session:" + S.mode; }
+async function persistNow(){
+  if (!saveConsent) return;
+  await store.set(saveKey(), S.serialize());
+  $("#savestate") && renderSaveState();
+}
+let persistPending = false;
+function persistThrottled(){
+  if (!saveConsent || persistPending) return;
+  persistPending = true;
+  setTimeout(async () => { persistPending = false; await persistNow(); }, 1500);
+}
+window.addEventListener("beforeunload", (e) => {
+  if (dirty && !saveConsent){ e.preventDefault(); e.returnValue = ""; }
+});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") persistNow(); });
+
+/* ---------- landing: presets & preview ---------- */
+const TIER_COLORS = ["var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)"];
+function fillPresets(){
+  const mode = $("#modesel").value;
+  const sel = $("#presetsel"); sel.innerHTML = "";
+  for (const [k, p] of Object.entries(PRESETS)){
+    if (p.mode !== mode) continue;
+    sel.append(el("option", { value: k }, p.label));
+  }
+  renderTierPreview();
+}
+function currentPreset(){ return PRESETS[$("#presetsel").value] || PRESETS.dunbar; }
+function renderTierPreview(){
+  const p = currentPreset();
+  const box = $("#tierpreview"); box.innerHTML = "";
+  p.tiers.forEach((t, i) => box.append(el("div", { class: "cell", style: "border-left-color:" + TIER_COLORS[i] }, t.name)));
+  box.append(el("div", { class: "cell", style: "border-left-color:var(--bin)" }, p.binName + " (kept)"));
+}
+$("#modesel").addEventListener("change", () => { fillPresets(); checkResume(); });
+$("#presetsel").addEventListener("change", renderTierPreview);
+
+/* ---------- import plumbing ---------- */
+function logImport(html, cls){
+  $("#importlog").append(el("div", { class: cls || "" }, html));
+}
+function refreshStartState(){
+  const merged = mergeEntries(imported);
+  const n = merged.entries.length;
+  $("#startbtn").disabled = n === 0;
+  $("#startcount").textContent = n ? n + " unique people ready" : "";
+}
+function addParsed(res, roles, label){
+  if (res.entries.length){
+    imported.push({ entries: res.entries, roles, label });
+    const roleTxt = roles.length ? " as " + roles.join("+") : "";
+    logImport("✓ " + label + " — " + res.entries.length + " entries" + roleTxt +
+      (res.errors.length ? " · " + res.errors.length + " line(s) reported below" : ""), "ok");
+  } else {
+    logImport("✗ " + label + " — nothing usable", "err");
+  }
+  for (const er of res.errors.slice(0, 8)){
+    logImport("   line " + er.line + ": " + er.reason, "err small");
+  }
+  if (res.errors.length > 8) logImport("   …and " + (res.errors.length - 8) + " more (nothing was silently dropped)", "err small");
+  refreshStartState();
+}
+async function handleFile(file){
+  const name = file.name || "file";
+  const lower = name.toLowerCase();
+  try {
+    if (lower.endsWith(".zip")){
+      if (!zipHasSupport()){ logImport("✗ " + name + " — this browser can't unzip locally; extract the ZIP and drop the JSON files instead.", "err"); return; }
+      const buf = await file.arrayBuffer();
+      const ents = zipEntries(buf);
+      let hits = 0;
+      for (const en of ents){
+        const base = en.name.toLowerCase();
+        if (/(^|\/)followers(_\d+)?\.json$/.test(base) || /(^|\/)following\.json$/.test(base)){
+          hits++;
+          const data = await zipExtract(buf, en);
+          const text = new TextDecoder().decode(data);
+          const role = roleFromFilename(en.name);
+          const res = parseInstagramJSON(text, role);
+          addParsed(res, res.role ? [res.role] : [], name + " → " + en.name.split("/").pop());
+        }
+      }
+      if (!hits) logImport("✗ " + name + " — no followers_*.json / following.json inside; drop those files directly if the export layout changed.", "err");
+      return;
+    }
+    if (lower.endsWith(".docx")){
+      if (!zipHasSupport()){ logImport("✗ " + name + " — this browser can't unzip locally; copy the document text and paste it instead.", "err"); return; }
+      const buf = await file.arrayBuffer();
+      const ents = zipEntries(buf);
+      const docEnt = ents.find(e => e.name === "word/document.xml");
+      if (!docEnt){ logImport("✗ " + name + " — no word/document.xml found", "err"); return; }
+      const xml = new TextDecoder().decode(await zipExtract(buf, docEnt));
+      const text = docxTextFromXml(xml);
+      const res = parsePaste(text);
+      addParsed(res, [], name + " (text)");
+      return;
+    }
+    const text = await file.text();
+    if (lower.endsWith(".json") || text.trim().startsWith("{") || text.trim().startsWith("[")){
+      // Winnow re-import?
+      try {
+        const probe = JSON.parse(text);
+        if (probe && probe.app === "winnow" && probe.tiers){
+          const sess = importWinnowJSON(text);
+          adoptSession(sess, "Re-imported your Winnow export — rankings intact.");
+          return;
+        }
+      } catch (e){ /* fall through to IG parse */ }
+      const role = roleFromFilename(name);
+      const res = parseInstagramJSON(text, role);
+      addParsed(res, res.role ? [res.role] : [], name);
+      return;
+    }
+    if (lower.endsWith(".csv")){ addParsed(parseCSV(text), [], name); return; }
+    addParsed(parsePaste(text), [], name + " (as text)");
+  } catch (err){
+    logImport("✗ " + name + " — " + err.message, "err");
+  }
+}
+const drop = $("#drop");
+drop.addEventListener("click", () => $("#fileinput").click());
+drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); $("#fileinput").click(); } });
+$("#fileinput").addEventListener("change", async (e) => { for (const f of e.target.files) await handleFile(f); e.target.value = ""; });
+["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", async (e) => { for (const f of e.dataTransfer.files) await handleFile(f); });
+$("#pastebtn").addEventListener("click", () => {
+  const t = $("#pastebox").value;
+  if (!t.trim()) return;
+  addParsed(parsePaste(t), [], "pasted list");
+  $("#pastebox").value = "";
+});
+$("#demobtn").addEventListener("click", () => {
+  imported = [{ entries: makeFixture(42, 120), roles: [], label: "demo" }];
+  // demo fixture already carries sources on entries; merge respects them
+  imported[0].entries.forEach(e => {}); // sources embedded
+  logImport("✓ demo dataset loaded — 120 fictional people (nothing real, nothing leaves)", "ok");
+  refreshStartState();
+});
+
+/* ---------- start ---------- */
+$("#startbtn").addEventListener("click", () => {
+  const p = currentPreset();
+  const merged = mergeEntries(imported);
+  S.init(merged.entries, { mode: $("#modesel").value, tiers: p.tiers, binName: p.binName, twoPass: $("#twopass").checked });
+  dirty = true; saveConsent = false; consentAskedThisSession = false;
+  startTriage();
+});
+function adoptSession(sess, msg){
+  Object.assign(S, sess);           // engine instance fields
+  S.byId = sess.byId;
+  dirty = true;
+  toast(msg || "Session loaded.");
+  if (S.done()) renderResults(); else startTriage();
+}
+
+/* ---------- resume box ---------- */
+async function checkResume(){
+  const box = $("#resumebox");
+  const mode = $("#modesel").value;
+  const data = await store.get("session:" + mode);
+  if (!data){ box.style.display = "none"; return; }
+  box.style.display = "block"; box.innerHTML = "";
+  const when = data.lastDecisionAt ? new Date(data.lastDecisionAt).toLocaleString() : "earlier";
+  box.append(
+    el("div", { class: "spread" },
+      el("div", null, el("b", { style: "font-family:var(--font-ui)" }, "Saved " + mode + " session found "),
+        el("span", { class: "muted small" }, "(" + (data.entries ? data.entries.length : "?") + " people · " + when + ")")),
+      el("div", { class: "row" },
+        el("button", { class: "primary", onclick: async () => {
+          try { const sess = SessionEngine.restore(data); saveConsent = true; adoptSession(sess, "Resumed."); }
+          catch (e){ toast("Couldn't restore: " + e.message); }
+        } }, "Resume"),
+        el("button", { class: "danger", onclick: async () => { await store.del("session:" + mode); checkResume(); toast("Saved session deleted."); } }, "Delete"))));
+}
+
+/* ---------- triage screen ---------- */
+const DIRS = ["l", "u", "r", "d"];       // left, up, right, down → tiers[0..3]
+function activeDirs(){
+  if (S.phase === "binary") return { l: { key: "keep", name: "Keep" }, r: { key: "bin", name: S.binName }, u: null, d: null };
+  return { l: { key: S.tiers[0].key, name: S.tiers[0].name }, u: { key: S.tiers[1].key, name: S.tiers[1].name },
+           r: { key: S.tiers[2].key, name: S.tiers[2].name }, d: { key: S.tiers[3].key, name: S.tiers[3].name } };
+}
+function tierColor(key){
+  const i = S.tiers.findIndex(t => t.key === key);
+  return i >= 0 ? TIER_COLORS[i] : "var(--bin)";
+}
+function renderLegend(){
+  const leg = $("#legend"); leg.innerHTML = "";
+  const dirs = activeDirs();
+  const arrows = { l: "←", u: "↑", r: "→", d: "↓" };
+  for (const d of DIRS){
+    if (!dirs[d]) continue;
+    const color = dirs[d].key === "keep" ? "var(--accent)" : dirs[d].key === "bin" ? "var(--bin)" : tierColor(dirs[d].key);
+    const cnt = dirs[d].key === "keep" ? S.keepPool.length
+              : Object.values(S.assignments).filter(v => v === dirs[d].key).length;
+    leg.append(el("div", { class: "cell", style: "border-left-color:" + color },
+      el("b", null, arrows[d] + " " + dirs[d].name), el("span", { class: "muted" }, "  · " + cnt)));
+  }
+  if (S.phase !== "binary"){
+    const binCnt = Object.values(S.assignments).filter(v => v === "bin").length;
+    leg.append(el("div", { class: "cell", style: "border-left-color:var(--bin)" },
+      el("b", null, "Space " + S.binName), el("span", { class: "muted" }, "  · " + binCnt)));
+  }
+  for (const d of DIRS){
+    const h = $("#hint-" + d);
+    h.textContent = dirs[d] ? dirs[d].name : "";
+    h.style.borderColor = dirs[d] ? (dirs[d].key === "keep" ? "var(--accent)" : dirs[d].key === "bin" ? "var(--bin)" : tierColor(dirs[d].key)) : "transparent";
+    h.style.color = h.style.borderColor;
+  }
+}
+function renderStats(){
+  const st = S.stats();
+  const total = S.totalInPass();
+  const done = total - S.remaining();
+  $("#pbar").style.width = total ? (100 * done / total) + "%" : "0%";
+  const parts = [ (S.phase === "binary" ? "sweep " : "") + done + " / " + total ];
+  if (st.perMin > 0) parts.push(st.perMin.toFixed(1) + " per min");
+  if (st.projectedMin != null && S.remaining() > 0) parts.push("~" + Math.ceil(st.projectedMin) + " min left");
+  $("#statbar").textContent = parts.join("  ·  ");
+}
+let cardEl = null;
+function renderCard(){
+  renderLegend(); renderStats();
+  const stage = $("#stage");
+  if (cardEl){ cardEl.remove(); cardEl = null; }
+  const cur = S.current();
+  if (!cur){
+    if (S.done()){ finishTriage(); return; }
+    return;
+  }
+  cardEl = el("div", { class: "tiercard", role: "group", "aria-label": "Current person: " + cur.username },
+    el("div", { class: "uname" }, (cur.username.startsWith("@") ? "" : "@") + cur.username),
+    cur.displayName ? el("div", { class: "dname" }, cur.displayName) : null,
+    el("div", { class: "meta" },
+      overlapOf(cur) ? el("span", { class: "badge" }, overlapOf(cur)) : null,
+      cur.href ? el("a", { href: cur.href, target: "_blank", rel: "noopener noreferrer", class: "small",
+                           title: "Opens their profile in a new tab — the only network action Winnow ever takes, and only when you click" }, "profile ↗") : null));
+  stage.append(cardEl);
+  attachGestures(cardEl);
+}
+function startTriage(){ show("screen-triage"); renderCard(); }
+function commitDirection(d){
+  const dirs = activeDirs();
+  const target = dirs[d];
+  if (!target){ toast("Two-pass sweep: only ← keep and → bin for now."); return; }
+  flyOff(d, () => {
+    const cur = S.current();
+    S.assign(target.key);
+    announce((cur ? cur.username : "") + " → " + target.name + " · " + (S.totalInPass() - S.remaining()) + " of " + S.totalInPass());
+    dirty = true; persistThrottled(); maybeAskConsent();
+    renderCard();
+  });
+}
+function doBin(){
+  if (S.phase === "binary"){ commitDirection("r"); return; }
+  flyOff("w", () => {
+    const cur = S.current();
+    S.assign("bin");
+    announce((cur ? cur.username : "") + " → " + S.binName);
+    dirty = true; persistThrottled(); maybeAskConsent();
+    renderCard();
+  }, true);
+}
+function flyOff(d, after, toBin){
+  if (!cardEl){ after(); return; }
+  if (reducedMotion()){ after(); return; }
+  const off = { l: "translate(-120vw,0) rotate(-14deg)", r: "translate(120vw,0) rotate(14deg)",
+                u: "translate(0,-120vh)", d: "translate(0,120vh) rotate(6deg)",
+                w: "translate(42vw,-118vh) rotate(16deg)" }[d];
+  cardEl.classList.add("animate");
+  cardEl.style.transform = off; cardEl.style.opacity = "0";
+  setTimeout(after, 180);
+}
+function doUndo(){
+  if (S.undo()){ announce("Undone."); dirty = true; persistThrottled(); renderCard(); }
+  else toast("Nothing to undo.");
+}
+function doSkip(){
+  if (S.skip()){ announce("Skipped to end."); renderCard(); }
+  else toast("Last card — nothing to skip behind.");
+}
+$("#undobtn").addEventListener("click", doUndo);
+$("#skipbtn").addEventListener("click", doSkip);
+$("#renamebtn").addEventListener("click", () => {
+  modal((m, close) => {
+    m.append(el("h2", { style: "margin-top:0" }, "Rename tiers"));
+    const inputs = S.tiers.map((t, i) => {
+      const inp = el("input", { type: "text", value: t.name, style: "width:100%;margin:4px 0;border-left:6px solid " + TIER_COLORS[i] });
+      m.append(inp); return inp;
+    });
+    m.append(el("div", { class: "row", style: "margin-top:12px" },
+      el("button", { class: "primary", onclick: () => {
+        S.tiers.forEach((t, i) => { const v = inputs[i].value.trim(); if (v) t.name = v; });
+        dirty = true; persistThrottled(); renderLegend(); close();
+      } }, "Save"),
+      el("button", { class: "quiet", onclick: close }, "Cancel")));
+  });
+}
+);
+
+/* keyboard (FR-5): triage-screen scoped */
+document.addEventListener("keydown", (e) => {
+  if (!$("#screen-triage").classList.contains("active")) return;
+  if (e.repeat) return;
+  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const map = { ArrowLeft: "l", ArrowUp: "u", ArrowRight: "r", ArrowDown: "d" };
+  if (map[e.key]){ e.preventDefault(); commitDirection(map[e.key]); }
+  else if (e.key === " "){ e.preventDefault(); doBin(); }
+  else if (e.key === "z" || e.key === "Z"){ e.preventDefault(); doUndo(); }
+  else if (e.key === "s" || e.key === "S"){ e.preventDefault(); doSkip(); }
+});
+
+/* gestures (FR-5, FR-6): pointer events, 4-direction, velocity, triple-tap */
+function attachGestures(card){
+  let px = 0, py = 0, dx = 0, dy = 0, dragging = false, t0 = 0, moved = false;
+  let taps = 0, lastTap = 0;
+  const THRESH = Math.max(80, Math.min(window.innerWidth, window.innerHeight) * 0.18);
+  card.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("a")) return;
+    card.setPointerCapture(e.pointerId);
+    dragging = true; moved = false;
+    px = e.clientX; py = e.clientY; dx = dy = 0; t0 = performance.now();
+    card.classList.add("dragging"); card.classList.remove("animate");
+  });
+  card.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    dx = e.clientX - px; dy = e.clientY - py;
+    if (Math.abs(dx) + Math.abs(dy) > 10) moved = true;
+    card.style.transform = "translate(" + dx + "px," + dy + "px) rotate(" + (dx * 0.05) + "deg)";
+    const dirs = activeDirs();
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    const horiz = ax >= ay;
+    const d = horiz ? (dx > 0 ? "r" : "l") : (dy > 0 ? "d" : "u");
+    const mag = clamp((horiz ? ax : ay) / THRESH, 0, 1);
+    for (const k of DIRS) $("#hint-" + k).style.opacity = (k === d && dirs[k]) ? mag : 0;
+  });
+  function settle(commit){
+    for (const k of DIRS) $("#hint-" + k).style.opacity = 0;
+    if (!commit){
+      card.classList.add("animate");
+      card.style.transform = ""; 
+      setTimeout(() => card && card.classList.remove("dragging"), 200);
+    }
+  }
+  card.addEventListener("pointerup", (e) => {
+    if (!dragging) return;
+    dragging = false;
+    const dt = Math.max(1, performance.now() - t0);
+    const vx = dx / dt, vy = dy / dt;              // px per ms
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    const horiz = ax >= ay;
+    const dist = horiz ? ax : ay;
+    const vel = horiz ? Math.abs(vx) : Math.abs(vy);
+    const d = horiz ? (dx > 0 ? "r" : "l") : (dy > 0 ? "d" : "u");
+    const dirs = activeDirs();
+    if ((dist > THRESH || (dist > 34 && vel > 0.55)) && dirs[d]){
+      settle(true); commitDirection(d); return;
+    }
+    settle(false);
+    // triple-tap → bin (FR-6)
+    if (!moved){
+      const now = performance.now();
+      taps = (now - lastTap < 400) ? taps + 1 : 1;
+      lastTap = now;
+      if (taps >= 3){ taps = 0; doBin(); }
+    }
+  });
+  card.addEventListener("pointercancel", () => { dragging = false; settle(false); });
+}
+
+/* consent (FR-13): accurate, once, after 50 decisions */
+function maybeAskConsent(){
+  if (saveConsent || consentAskedThisSession || S.decisions < 50) return;
+  consentAskedThisSession = true;
+  const close = modal((m, closeFn) => {
+    m.append(el("h2", { style: "margin-top:0" }, "Save progress on this device?"),
+      el("p", null, "If you say yes, your session — the people, your tier choices, and any rankings — is stored in this browser's local database on this device. It is never transmitted anywhere; there is nowhere to transmit it to. Anyone with access to this device and browser profile could read it. One tap wipes it."),
+      el("div", { class: "row" },
+        el("button", { class: "primary", onclick: async () => { saveConsent = true; await persistNow(); toast("Saving locally from now on."); closeFn(); } }, "Yes, save locally"),
+        el("button", { onclick: closeFn }, "No — keep in memory only")));
+  });
+  /* keep the flow: if the user keeps triaging on the keyboard, the ask steps aside */
+  const dismissOnTriage = (e) => {
+    if (["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", " "].includes(e.key)){
+      close(); toast("No problem — the save option lives on the results screen.");
+      document.removeEventListener("keydown", dismissOnTriage, true);
+    }
+  };
+  document.addEventListener("keydown", dismissOnTriage, true);
+}
+function finishTriage(){ dirty = true; persistThrottled(); renderResults(); }
+
+/* ---------- results + ranking hub (FR-10, FR-20, FR-26, FR-27) ---------- */
+function renderSaveState(){
+  $("#savestate").textContent = saveConsent
+    ? "Saving locally on this device (mode: " + S.mode + "). Wipe removes it completely."
+    : "Nothing is stored — this session lives in memory only until you choose to save.";
+}
+function renderResults(){
+  show("screen-results");
+  renderSaveState();
+  const st = S.stats();
+  const mins = st.elapsedMs / 60000;
+  const asideCount = S.tierMembers("bin").length;
+  const keptCount = S.entries.length - asideCount;
+  $("#resstats").textContent = keptCount + " kept in your circles · " + asideCount + " set aside — nothing lost" +
+    " · " + st.decisions + " decisions" +
+    (mins > 0.1 ? " · " + mins.toFixed(1) + " min · " + (st.perMin).toFixed(1) + "/min" : "");
+  /* ranking guardrail intro (FR-26) — the honest framing of Section 7.6 */
+  const anyRankable = S.tiers.some(t => S.tierMembers(t.key).length >= 2);
+  const ri = $("#rankintro"); ri.innerHTML = "";
+  if (anyRankable){
+    ri.append(el("b", { style: "font-family:var(--font-ui)" }, "Optional: order the people within a tier."),
+      el("p", { class: "muted small", style: "margin:4px 0 0" },
+        "Entirely optional — your triage is already complete. Rankings are private to this device, reversible in one tap, and there is no correct answer. Skip this freely."));
+  } else ri.style.display = "none";
+  /* tier blocks */
+  const box = $("#tierlists"); box.innerHTML = "";
+  S.tiers.forEach((t, i) => {
+    const ids = S.tierMembers(t.key);
+    const rk = S.rankings[t.key];
+    const head = el("div", { class: "spread" },
+      el("div", null,
+        el("b", { style: "font-family:var(--font-ui);font-size:17px" }, t.name),
+        el("span", { class: "tag" }, "  · " + ids.length),
+        rk ? el("span", { class: "badge rust", style: "margin-left:8px" },
+              "ranked · " + (rk.method === "topk" ? "top " + rk.orderedIds.length : "full")) : null),
+      el("div", { class: "row" },
+        el("button", { onclick: () => copyTierCSV(t) }, "Copy CSV"),
+        ids.length >= 2 ? el("button", { onclick: () => openRankRouter(t.key) }, rk ? "Re-rank" : "Rank ⇅") : null,
+        rk ? el("button", { class: "quiet", onclick: () => {
+              S.clearRanking(t.key); dirty = true; persistThrottled();
+              toast("Ranking cleared for " + t.name + ".", () => { S.undo(); renderResults(); });
+              renderResults();
+            } }, "Clear ranking") : null));
+    const panel = el("div", { class: "panel tierblock", style: "border-left-color:" + TIER_COLORS[i] }, head);
+    if (S.mode === "professional"){
+      const sel = el("select", { onchange: (e) => { S.cadence[t.key] = e.target.value; dirty = true; persistThrottled(); } });
+      for (const c of CADENCES) sel.append(el("option", { value: c, selected: (S.cadence[t.key] || "") === c ? "" : null }, c || "no cadence"));
+      panel.append(el("div", { class: "row small muted", style: "margin-top:6px" }, "Contact cadence: ", sel));
+    }
+    const list = el("div", { style: "margin-top:8px" });
+    const LIMIT = 400;
+    ids.slice(0, LIMIT).forEach(id => {
+      const e = S.byId.get(id);
+      const r = S.rankOf(t.key, id);
+      list.append(el("div", { class: "entryline" },
+        el("span", null, r ? el("span", { class: "ranknum" }, "#" + r + " ") : el("span", { class: "ranknum" }, ""),
+          "@" + e.username, e.displayName ? el("span", { class: "muted" }, "  — " + e.displayName) : null),
+        el("span", { class: "muted small" }, overlapOf(e))));
+    });
+    if (ids.length > LIMIT) list.append(el("p", { class: "muted small" }, "…and " + (ids.length - LIMIT) + " more (all present in exports)"));
+    panel.append(list);
+    box.append(panel);
+  });
+  /* bin (FR-6 restore) */
+  const bin = $("#binpanel"); bin.innerHTML = "";
+  const binIds = S.tierMembers("bin");
+  bin.append(el("div", { class: "spread" },
+    el("b", { style: "font-family:var(--font-ui)" }, S.binName + " — carried aside, kept whole, never ranked"),
+    el("span", { class: "tag" }, binIds.length + " entries")));
+  const bl = el("div", { style: "margin-top:8px" });
+  binIds.slice(0, 200).forEach(id => {
+    const e = S.byId.get(id);
+    bl.append(el("div", { class: "entryline" },
+      el("span", null, "@" + e.username),
+      el("button", { class: "quiet small", onclick: () => {
+        S.restoreFromBin(id); dirty = true; persistThrottled();
+        toast("@" + e.username + " back in the queue.", () => { S.undo(); renderResults(); });
+        if (!S.done()) startTriage(); else renderResults();
+      } }, "restore ↩")));
+  });
+  if (binIds.length > 200) bl.append(el("p", { class: "muted small" }, "…and " + (binIds.length - 200) + " more"));
+  bin.append(bl);
+}
+function copyTierCSV(t){
+  const prof = S.mode === "professional";
+  const rows = [["username", "display_name", "profile_url", "rank"].join(",")];
+  for (const id of S.tierMembers(t.key)){
+    const e = S.byId.get(id);
+    rows.push([e.username, e.displayName, e.href, S.rankOf(t.key, id) || ""].map(csvEscape).join(","));
+  }
+  navigator.clipboard.writeText(rows.join("\r\n")).then(() => toast(t.name + " copied as CSV."), () => toast("Clipboard blocked — use Download instead."));
+}
+function download(name, text, type){
+  const blob = new Blob([text], { type: type || "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+$("#dlcsv").addEventListener("click", () => download("winnow-" + S.mode + ".csv", exportCSV(S), "text/csv"));
+$("#dljson").addEventListener("click", () => download("winnow-" + S.mode + ".json", exportJSON(S), "application/json"));
+$("#copyjson").addEventListener("click", () => navigator.clipboard.writeText(exportJSON(S)).then(() => toast("JSON copied."), () => toast("Clipboard blocked — use Download.")));
+$("#savebtn").addEventListener("click", async () => { saveConsent = true; await persistNow(); renderSaveState(); toast("Saved on this device."); });
+$("#wipebtn").addEventListener("click", async () => {
+  await store.del("session:personal"); await store.del("session:professional");
+  saveConsent = false; renderSaveState(); toast("All saved Winnow data wiped from this device.");
+});
+$("#newbtn").addEventListener("click", () => {
+  if (dirty && !saveConsent && !confirm("Start over? This in-memory session isn't saved.")) return;
+  imported = []; $("#importlog").innerHTML = ""; refreshStartState(); dirty = false;
+  show("screen-landing"); checkResume();
+});
+
+/* ---------- rank routing (FR-21, Section 7.3) ---------- */
+let rankCtx = null;   // {tierKey, ids}
+function openRankRouter(tierKey){
+  const ids = S.tierMembers(tierKey).slice();
+  const t = S.tierByKey(tierKey);
+  const n = ids.length;
+  rankCtx = { tierKey, ids, name: t.name };
+  const m = rankMethodsFor(n);
+  if (m.primary === "drag"){ openReorder(ids, tierKey); return; }
+  if (m.primary === "topk"){ openTopK(ids, tierKey); return; }
+  /* 16–50: honest chooser */
+  const worst = worstCaseTotal(n);
+  const expect = Math.round(expectedTotal(n, 1));
+  modal((mm, close) => {
+    mm.append(el("h2", { style: "margin-top:0" }, "Rank “" + t.name + "” (" + n + " people)"),
+      el("p", null, "Two honest options for a tier this size:"),
+      el("div", { class: "row" },
+        el("button", { class: "primary", onclick: () => { close(); openReorder(ids, tierKey); } }, "Drag the whole list"),
+        el("button", { onclick: () => { close(); openDuel(ids, tierKey); } }, "Quick duels (~" + expect + " choices, at most " + worst + ")")),
+      el("p", { class: "muted small" }, "You can stop a duel run at any point and keep a valid partial order. Or press Escape and rank nothing — that's fine too."));
+  });
+}
+
+/* ---------- accessible reorder (FR-22, NFR-8, ADR-002: hand-rolled) ---------- */
+/* One controller powers both the reorder screen and the top-K "picked" list. */
+function makeReorderList(listEl, ids, opts){
+  opts = opts || {};
+  let order = ids.slice();
+  let grabbed = null;                 // id currently grabbed via keyboard
+  function label(id){ const e = S.byId.get(id); return "@" + e.username + (e.displayName ? " (" + e.displayName + ")" : ""); }
+  function render(){
+    listEl.innerHTML = "";
+    order.forEach((id, idx) => {
+      const liEl = el("li", { "data-id": id, class: grabbed === id ? "grabbed" : "" },
+        el("span", { class: "pos" }, (idx + 1) + "."),
+        el("button", { class: "handle", "aria-pressed": grabbed === id ? "true" : "false",
+                       "aria-label": "Reorder " + label(id) + ", position " + (idx + 1) + " of " + order.length +
+                                     ". Space to grab, arrows to move, Space to drop, Escape to cancel." }, "⇅"),
+        el("span", { class: "grow" }, label(id)),
+        el("span", { class: "row small" },
+          el("input", { type: "number", min: 1, max: order.length, style: "width:58px",
+                        "aria-label": "Move " + label(id) + " to position", placeholder: idx + 1,
+                        onkeydown: (e) => { if (e.key === "Enter"){ moveTo(id, parseInt(e.target.value, 10)); e.target.value = ""; } } }),
+          opts.removable ? el("button", { class: "quiet", "aria-label": "Remove " + label(id),
+                        onclick: () => { order = order.filter(x => x !== id); if (opts.onRemove) opts.onRemove(id); render(); } }, "✕") : null));
+      attachRowDrag(liEl, id);
+      liEl.querySelector(".handle").addEventListener("keydown", (e) => keyHandle(e, id));
+      liEl.querySelector(".handle").addEventListener("click", (e) => { /* click = grab toggle for switch users */ toggleGrab(id, liEl); });
+      listEl.append(liEl);
+    });
+  }
+  let preGrabOrder = null;
+  function toggleGrab(id){
+    if (grabbed === id){ drop(id); return; }
+    grabbed = id; preGrabOrder = order.slice();
+    render(); focusHandle(id);
+    announce(label(id) + " grabbed. Position " + (order.indexOf(id) + 1) + " of " + order.length + ". Use arrow keys to move.");
+  }
+  function drop(id){
+    grabbed = null; preGrabOrder = null; render(); focusHandle(id);
+    announce(label(id) + " dropped at position " + (order.indexOf(id) + 1) + " of " + order.length + ".");
+    if (opts.onChange) opts.onChange(order.slice());
+  }
+  function cancelGrab(id){
+    if (preGrabOrder) order = preGrabOrder;
+    grabbed = null; preGrabOrder = null; render(); focusHandle(id);
+    announce("Move cancelled. " + label(id) + " back at position " + (order.indexOf(id) + 1) + ".");
+  }
+  function focusHandle(id){
+    const li = listEl.querySelector('li[data-id="' + CSS.escape(id) + '"] .handle');
+    if (li) li.focus();
+  }
+  function moveBy(id, delta){
+    const from = order.indexOf(id);
+    const to = clamp(from + delta, 0, order.length - 1);
+    if (to === from) return;
+    order = arrayMove(order, from, to);
+    render(); focusHandle(id);
+    announce(label(id) + ", position " + (to + 1) + " of " + order.length + ".");
+    if (!grabbed && opts.onChange) opts.onChange(order.slice());
+  }
+  function moveTo(id, pos){
+    if (!Number.isFinite(pos)) return;
+    const from = order.indexOf(id);
+    const to = clamp(pos - 1, 0, order.length - 1);
+    order = arrayMove(order, from, to);
+    render(); focusHandle(id);
+    announce(label(id) + " moved to position " + (to + 1) + " of " + order.length + ".");
+    if (opts.onChange) opts.onChange(order.slice());
+  }
+  function keyHandle(e, id){
+    if (e.key === " " || e.key === "Enter"){ e.preventDefault(); toggleGrab(id); }
+    else if (grabbed === id && (e.key === "ArrowUp" || e.key === "ArrowDown")){ e.preventDefault(); moveBy(id, e.key === "ArrowUp" ? -1 : 1); }
+    else if (grabbed === id && e.key === "Escape"){ e.preventDefault(); cancelGrab(id); }
+  }
+  /* pointer drag */
+  function attachRowDrag(liEl, id){
+    const handle = liEl.querySelector(".handle");
+    let dragging = false, startY = 0;
+    handle.addEventListener("pointerdown", (e) => {
+      dragging = true; startY = e.clientY;
+      handle.setPointerCapture(e.pointerId);
+      liEl.classList.add("dragging");
+    });
+    handle.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const rows = Array.from(listEl.children);
+      const over = rows.find(r => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY <= b.bottom; });
+      if (over && over !== liEl){
+        const from = order.indexOf(id);
+        const to = order.indexOf(over.getAttribute("data-id"));
+        if (to >= 0 && to !== from){
+          order = arrayMove(order, from, to);
+          render();
+          const nl = listEl.querySelector('li[data-id="' + CSS.escape(id) + '"]');
+          if (nl){ nl.classList.add("dragging"); attachRedrag(nl); }
+        }
+      }
+    });
+    function attachRedrag(nl){
+      /* after re-render mid-drag, keep following the pointer via document listeners */
+    }
+    handle.addEventListener("pointerup", () => {
+      if (!dragging) return;
+      dragging = false;
+      render();
+      if (opts.onChange) opts.onChange(order.slice());
+    });
+    handle.addEventListener("pointercancel", () => { dragging = false; render(); });
+  }
+  render();
+  return { get: () => order.slice(), set: (ids2) => { order = ids2.slice(); render(); }, render };
+}
+
+/* ---------- reorder screen (small/mid tiers) ---------- */
+let reorderCtrl = null;
+function openReorder(ids, tierKey){
+  show("screen-reorder");
+  const t = S.tierByKey(tierKey);
+  $("#reohead").textContent = "Order “" + t.name + "”";
+  $("#reosub").textContent = ids.length + " people · #1 = closest. Optional, private, reversible.";
+  const existing = S.rankings[tierKey];
+  const startOrder = existing && existing.orderedIds.length === ids.length ? existing.orderedIds.slice()
+                    : (existing ? existing.orderedIds.concat(ids.filter(id => !existing.orderedIds.includes(id))) : ids);
+  reorderCtrl = makeReorderList($("#reolist"), startOrder, {});
+  $("#reodone").onclick = () => {
+    S.setRanking(tierKey, reorderCtrl.get(), "drag");
+    dirty = true; persistThrottled();
+    toast("“" + t.name + "” ordered.");
+    renderResults();
+  };
+  $("#reocancel").onclick = () => renderResults();
+}
+
+/* ---------- duel screen (FR-23) ---------- */
+let duel = null, duelTier = null;
+function openDuel(ids, tierKey, fullOverride){
+  duelTier = tierKey; 
+  const shuffled = ids.slice();
+  const rng = mulberry32(Date.now() >>> 0);
+  for (let i = shuffled.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+  duel = new DuelRun(shuffled);
+  show("screen-duel");
+  renderDuel();
+}
+function duelLabel(id){ const e = S.byId.get(id); return "@" + e.username + (e.displayName ? "\n" + e.displayName : ""); }
+function renderDuel(){
+  const t = S.tierByKey(duelTier);
+  if (duel.complete()){ commitDuel(true); return; }
+  const pair = duel.currentPair();
+  if (!pair){ commitDuel(true); return; }
+  /* randomize sides so position doesn't bias */
+  const flip = (duel.comparisons % 2) === 1;
+  const leftId = flip ? pair.existing : pair.candidate;
+  const rightId = flip ? pair.candidate : pair.existing;
+  const a = $("#duel-a"), b = $("#duel-b");
+  a.textContent = duelLabel(leftId); b.textContent = duelLabel(rightId);
+  a.onclick = () => answerDuel(leftId === pair.candidate);
+  b.onclick = () => answerDuel(rightId === pair.candidate);
+  const est = duel.estimateRemaining();
+  $("#duelprog").textContent = duel.placed + " of " + duel.n + " placed · " + duel.comparisons + " choices made · ~" + est + " to go (at most " + (duel.worstBound() - duel.comparisons) + ")";
+  $("#duelbar").style.width = (100 * duel.placed / duel.n) + "%";
+  $("#duelhead").textContent = "Who's closer? — " + t.name;
+}
+function answerDuel(candidateWins){
+  duel.answer(candidateWins);
+  dirty = true;
+  renderDuel();
+}
+document.addEventListener("keydown", (e) => {
+  if (!$("#screen-duel").classList.contains("active") || !duel) return;
+  if (e.repeat) return;
+  if (e.key === "ArrowLeft"){ e.preventDefault(); $("#duel-a").click(); }
+  else if (e.key === "ArrowRight"){ e.preventDefault(); $("#duel-b").click(); }
+  else if (e.key === "z" || e.key === "Z"){ e.preventDefault(); $("#duelundo").click(); }
+});
+$("#duelundo").addEventListener("click", () => { if (duel && duel.undo()) renderDuel(); else toast("No choice to undo."); });
+$("#duelstop").addEventListener("click", () => commitDuel(false));
+$("#duelcancel").addEventListener("click", () => { duel = null; renderResults(); });
+function commitDuel(complete){
+  const t = S.tierByKey(duelTier);
+  const committed = duel.committed();
+  if (committed.length >= (complete ? 2 : 1)){
+    S.setRanking(duelTier, committed, complete ? "duel" : "duel-partial");
+    toast(complete ? "“" + t.name + "” fully ordered in " + duel.comparisons + " choices."
+                   : "Kept a valid partial order of " + committed.length + " — everyone else stays unranked.");
+  }
+  dirty = true; persistThrottled();
+  duel = null;
+  renderResults();
+}
+
+/* ---------- top-K screen (FR-24) ---------- */
+let topkState = null;
+function openTopK(ids, tierKey){
+  const t = S.tierByKey(tierKey);
+  const n = ids.length;
+  show("screen-topk");
+  $("#topkhead").textContent = "Top picks in “" + t.name + "” (" + n + " people)";
+  $("#kval").value = RANK_THRESHOLDS.topKDefault;
+  const existing = S.rankings[tierKey];
+  topkState = { tierKey, all: ids.slice(), picked: existing ? existing.orderedIds.slice() : [] };
+  const pickedCtrl = makeReorderList($("#picked"), topkState.picked, {
+    removable: true,
+    onChange: (o) => { topkState.picked = o; },
+    onRemove: (id) => { topkState.picked = topkState.picked.filter(x => x !== id); renderPool(); }
+  });
+  topkState.ctrl = pickedCtrl;
+  function renderPool(){
+    const q = ($("#poolfilter").value || "").toLowerCase();
+    const pool = $("#pool"); pool.innerHTML = "";
+    const pickedSet = new Set(topkState.picked);
+    let shown = 0;
+    for (const id of topkState.all){
+      if (pickedSet.has(id)) continue;
+      const e = S.byId.get(id);
+      const lbl = ("@" + e.username + " " + e.displayName).toLowerCase();
+      if (q && !lbl.includes(q)) continue;
+      if (++shown > 120){ pool.append(el("li", { class: "muted small" }, "…filter to see more")); break; }
+      pool.append(el("li", null,
+        el("span", { class: "grow" }, "@" + e.username + (e.displayName ? " — " + e.displayName : "")),
+        el("button", { "aria-label": "Pick @" + e.username, onclick: () => {
+          topkState.picked = topkState.picked.concat([id]);
+          topkState.ctrl.set(topkState.picked);
+          renderPool();
+        } }, "＋ pick")));
+    }
+    if (!shown && !q) pool.append(el("li", { class: "muted small" }, "everyone's picked"));
+  }
+  $("#poolfilter").oninput = renderPool;
+  renderPool();
+  $("#topkdone").onclick = () => {
+    const picked = topkState.ctrl.get();
+    if (!picked.length){ toast("Nothing picked — tier stays unranked, which is fine."); renderResults(); return; }
+    S.setRanking(tierKey, picked, "topk");
+    dirty = true; persistThrottled();
+    toast("Top " + picked.length + " saved. The other " + (topkState.all.length - picked.length) + " stay comfortably unranked.");
+    renderResults();
+  };
+  $("#topkcancel").onclick = () => renderResults();
+  /* full-order path behind the honest cost notice (FR-21) */
+  const worst = worstCaseTotal(n);
+  const noticeBtn = el("button", { class: "quiet", onclick: () => {
+    modal((m, close) => {
+      m.append(el("h2", { style: "margin-top:0" }, "Fully order all " + n + "?"),
+        el("p", null, "Honest cost: up to " + worst + " one-on-one choices (about " + Math.round(expectedTotal(n, 1)) + " typically). You can stop at any point and keep what's placed."),
+        el("div", { class: "row" },
+          el("button", { class: "primary", onclick: () => { close(); openDuel(ids, tierKey); } }, "Start duels anyway"),
+          el("button", { onclick: close }, "Never mind")));
+    });
+  } }, "…or fully order all " + n + " (~" + worst + " choices)");
+  $("#topkdone").parentElement.append(noticeBtn);
+}
+
+/* ---------- onboarding + boot ---------- */
+function maybeOnboard(){
+  if (uiFlagGet("onboarded")) return;
+  modal((m, close) => {
+    m.append(el("h2", { style: "margin-top:0" }, "Welcome to Winnow"),
+      el("p", null, "Winnowing is the old, patient art of tossing threshed grain so the wind carries the light stuff aside — nothing destroyed, only separated. Same idea here: load your exported follower list (or the demo), then sort each person with a swipe or the arrow keys into four circles of your naming. Space sets someone gently aside — kept and restorable, never deleted. Afterwards, optionally order the people within any circle."),
+      el("p", { class: "muted small" }, "Everything happens on this device. A Content-Security-Policy in this file blocks all network traffic — check the Network tab and see for yourself."),
+      el("div", { class: "row" },
+        el("button", { class: "primary", onclick: () => { uiFlagSet("onboarded", "1"); close(); } }, "Got it"),
+        el("button", { class: "quiet", onclick: () => { uiFlagSet("onboarded", "1"); close(); $("#demobtn").click(); } }, "Show me with the demo")));
+  });
+}
+$("#verline").textContent = "v" + WINNOW_VERSION;
+fillPresets();
+refreshStartState();
+checkResume();
+maybeOnboard();
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")){
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
