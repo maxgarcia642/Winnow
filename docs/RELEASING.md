@@ -35,7 +35,7 @@ A check nobody wrote down can't be looked up later. Add a row each time: no name
 | Windows, Chrome or Edge | JAWS | The same |
 | Windows, Firefox | | The same, by mouse and by keyboard; the copy buttons |
 | Mac, Safari | VoiceOver | The same |
-| iPhone, Safari | VoiceOver on, then off | Swiping, three taps to set aside, dragging an order, installing, using it in airplane mode |
+| iPhone, Safari | VoiceOver on, then off | Swiping with every pile in view, three taps to set aside, dragging an order, turning it sideways (nothing hides behind the notch), installing, using it in airplane mode |
 | Android, Chrome | TalkBack on, then off | The same |
 | Any | Keyboard only | A whole session |
 

@@ -13,7 +13,7 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - **Go through only some people**, such as those who don't follow you back.
 - **More exports**: X archives, TikTok, LinkedIn, Facebook, YouTube Takeout, Mastodon CSV and Instagram's web-page version, straight from the ZIP. Pasted profile links know which app they're from.
 - **Undo on the results screen.** It covers saving or clearing an order and going through a pile again, too. The ↩ next to every name sorts that person again, not only the ones you set aside.
-- **More ways to put a circle in order.** ↑ ↓ buttons on every row, swiping in duels, and switching between dragging, duels and a top few without losing the people you've placed. If you save, duels carry on after a reload.
+- **More ways to put a circle in order.** ↑ ↓ buttons on every row, swiping in duels, and switching between dragging, duels and a top few without losing the people you've placed. You can stop duels halfway and carry on later, after a reload too if you've saved.
 - **Export one pile** on its own.
 - **Help** behind the ? in the title bar. Step 2 now says where the circles come from.
 - **Results so far**: leave the cards at any point, apply what you've sorted, and carry on later.
@@ -26,9 +26,9 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - In the two-pass rough sweep, → now means keep and ← means set aside, the same way round as the quick sweep.
 - `index.html` still can't go online. Its script and its styles are now allowed by hash instead of `'unsafe-inline'`, so run `node scripts/csp-hash.mjs --write` after editing them.
 - Saving over a different saved session asks first.
-- The test suite now checks the plan's size budget, 150 KB gzipped. Both pages together use 80 KB of it.
+- The test suite now checks the plan's size budget, 150 KB gzipped. Both pages together use 81 KB of it.
 - Long piles show 200 people at a time, with a button for the rest.
-- A second test, `tests/browser.mjs`, goes through a whole session in a real browser and fails if a single request is made. GitHub runs both tests on every pull request, plus axe-core's accessibility rules.
+- A second test, `tests/browser.mjs`, goes through a whole session in a real browser and fails if a single request is made. Then it connects a made-up account and checks that only the changes you picked are sent. GitHub runs both tests on every pull request, plus axe-core's accessibility rules.
 
 **Fixed**
 - Demo people kept only one of their followers/following marks when lists were merged.
@@ -47,7 +47,8 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - A file dropped next to the drop box made the browser open it and leave the page. Now you can drop it anywhere on the start screen.
 - On narrow phones the start screen was wider than the screen once people were loaded.
 - The label that says where a card will go was hidden behind the card. On a phone you never saw it.
-- On a small phone the last piles were below the edge of the screen, and messages were squeezed into half its width.
+- On a small phone the last piles were below the edge of the screen. The card now takes whatever height the phone's own font leaves. Messages were squeezed into half the width.
+- The page asked iPhones to lay it out under the notch and the home bar, where parts of it could be hidden. It no longer does.
 - A pasted line with thousands of commas froze the page.
 - For screen readers and voice control, the drop box is now called what's written on it, and the boxes for top picks, pile names and contact cadence have names.
 - The Undo in "Ranking cleared" and "back in the queue" messages wasn't saved. It also undid whatever you'd done last, even if that wasn't what the message was about.

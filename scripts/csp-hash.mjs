@@ -2,7 +2,7 @@
 /* Each page's Content-Security-Policy allows exactly one script and one style sheet: the ones whose SHA-384 is written in it.
      node scripts/csp-hash.mjs           check; exits 1 if a page was edited and its hashes weren't updated
      node scripts/csp-hash.mjs --write   update the hashes after an edit
-     node scripts/csp-hash.mjs --files   print a fingerprint of each whole page, for the release notes */
+     node scripts/csp-hash.mjs --files   print a fingerprint of each whole page, for the release notes, once both are up to date */
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const self = fileURLToPath(import.meta.url);
 const root = path.join(path.dirname(self), "..");
-export const PAGES = ["index.html", "connect.html"].filter((p) => fs.existsSync(path.join(root, p)));
+export const PAGES = ["index.html", "connect.html"];
 
 /* `fixed` is the page with both hashes brought up to date */
 export function inspect(page, raw = fs.readFileSync(path.join(root, page), "utf8")){
@@ -34,6 +34,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === self){
     else if (write){ fs.writeFileSync(path.join(root, page), r.fixed); console.log("wrote  " + page); }
     else { stale++; console.error("STALE  " + page + "  run: node scripts/csp-hash.mjs --write"); }
   }
-  if (process.argv.includes("--files")) for (const page of PAGES) console.log("sha384-" + createHash("sha384").update(fs.readFileSync(path.join(root, page))).digest("base64") + "  " + page);
+  if (!stale && process.argv.includes("--files")) for (const page of PAGES) console.log("sha384-" + createHash("sha384").update(fs.readFileSync(path.join(root, page))).digest("base64") + "  " + page);
   process.exit(stale ? 1 : 0);
 }

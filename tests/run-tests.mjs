@@ -570,6 +570,12 @@ section("Saving on this device");
     ok(wiped === true && st.data.size === 0 && st.l.size === 0 && await x.get("k") === undefined, "a wipe right after a slow save leaves nothing behind");
   }
   {
+    const [, x] = fresh({ slow: 40 }), s = new W.SessionEngine().init(["a", "b", "c"].map((n) => W.makeEntry(n)), {}); s.assign("t1");
+    const first = x.set("k", { n: 1 }), second = x.set("k", s.serialize()); s.assign("t2"); await first; await second;
+    const r = W.SessionEngine.restore(await x.get("k"));
+    ok(r.cursor === 1 && Object.keys(r.assignments).join() === "a" && r.undoStack.length === 1, "a save holds the list as it was when it was asked for, even if you swiped on while it waited");
+  }
+  {
     const [st, x] = fresh({ no: true });
     ok(await slowly(x.set("k", { n: 1 })) === true && (await x.get("k")).n === 1, "no database at all: the second store does the job");
     ok(await x.del("k") === false && st.l.size === 0, "a wipe the database didn't confirm isn't reported as done");
@@ -626,6 +632,13 @@ section("Orders, undo and pace");
   const left = s.duelsLeft("t1");
   ok(left === null || (left.placed < 2 ? false : left.ids.length === 3), "and adapt when someone has left the circle");
 
+  const five = ["a", "b", "c", "d", "e"], q = new W.SessionEngine().init(five.map((n) => W.makeEntry(n)), {}); while (!q.done()) q.assign("t1");
+  const at = () => { const l = q.duelsLeft("t1"); return l && [l.ids.join(""), l.placed, l.lo, l.hi].join(); }, half = { ids: five, placed: 3, lo: 0, hi: 1 };
+  q.duels.t1 = half; q.setRanking("t1", ["a", "b", "c"], "duel-partial", half);
+  ok(at() === "abcde,3,0,1" && q.rankedIds("t1").join("") === "abc", "stopping duels halfway keeps the order so far, and how far the next person had got");
+  q.undo(); ok(at() === "abcde,3,0,1" && !q.rankedIds("t1").length, "which can be undone");
+  q.setRanking("t1", five, "drag"); ok(at() === null && !q.duels.t1, "an order made another way ends the duels");
+
   const cut = (gone) => { const x = new W.SessionEngine().init(["a", "b", "c", "d", "e"].map((n) => W.makeEntry(n)), {}); while (!x.done()) x.assign("t1"); x.duels.t1 = { ids: ["a", "b", "c", "d", "e"], placed: 3, lo: 0, hi: 1 }; if (gone){ x.putBack(gone); x.assign("t2"); } const l = x.duelsLeft("t1"); return [l.ids.join(""), l.placed, l.lo, l.hi].join(); };
   ok(cut() === "abcde,3,0,1" && cut("e") === "abcd,3,0,1", "a duel carries on in the middle of placing someone");
   ok(cut("a") === "bcde,2,0,2" && cut("d") === "abce,3,0,3", "but starts that person again when somebody they were compared with has left, or they have themselves");
@@ -641,6 +654,8 @@ section("Orders, undo and pace");
   ok(!says({ key: "unfollow:bluesky:nobody" }) && !says({ key: "bluesky" }) && !says({ key: undefined }) && !says({ kind: "block" }) && !says({ status: "failed" }) && !Object.keys(p.applied).length, "nor is one about nobody on it, a change Winnow doesn't know, or one that failed");
   ok(says() && p.applied["bluesky:mine"].unfollow > 0 && says({ type: "undone", kind: "follow" }) && !p.applied["bluesky:mine"], "one that's yours is, and taking it back clears it");
   ok(says({ status: "already" }) && p.applied["bluesky:mine"].unfollow > 0 && says({ status: "gone" }) && p.applied["bluesky:mine"].gone > 0, "so are 'it was like that already' and 'the account is gone'");
+  const file = JSON.parse(W.exportJSON(p)); file.startedAt = p.startedAt = 5;
+  ok(W.importWinnowJSON(JSON.stringify(file)).startedAt !== 5, "a file you load is a list of its own, whatever it says, so no result for the list before it lands there");
   p.applied = {};
   W.recordApplied(p, "bluesky:mine", "unfollow"); W.recordApplied(p, "bluesky:mine", "follow"); W.recordUndone(p, "bluesky:mine", "unfollow");
   ok(!now("mine") && p.applied["bluesky:mine"].unfollow > 0, "and undoing the second of two runs goes back to after the first");

@@ -3,8 +3,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-+yDfg/KEK7xCfFZhpOMLlXGlncUQdVt1gXpAoFZyet1yjW244WiOlOGpQ0R2Vimv'; style-src 'sha384-FpcyqyxUc3lu8+rwDsoKa/UTNw6n7ivvaJdVwnIt6u65LP7MMdgSjSGegHjSP86K'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-qvCQRnZzEJwDfKqEcS3UE/Uj5T1YFg7TRAntxIyy0nt53EhIM21LrGtMf2dciaFI'; style-src 'sha384-Tt0BdG6Ir77IPwuGHVW2tikr5sxlTYh7MGBNAsiKePpVhtJVU0Ub1BDr8sI7bT9B'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Winnow with Maxfolio</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -56,13 +56,13 @@ select,label{max-width:100%}
 .err{color:var(--rust)} .ok{color:var(--accent)}
 .visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* ---- triage ---- */
-.stage{position:relative;height:min(56vh,440px);margin:10px 0;touch-action:none}
-.tiercard{position:absolute;z-index:1;inset:0;margin:auto;max-width:420px;height:100%;background:var(--card);border:1px solid var(--line);
+.stage{position:relative;display:grid;grid-template-columns:100%;min-height:min(56vh,440px);margin:10px 0;touch-action:none}
+.tiercard{position:relative;z-index:1;width:100%;max-width:420px;margin:0 auto;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);
   border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:22px;user-select:none;cursor:grab;will-change:transform}
 .tiercard.dragging{cursor:grabbing;transition:none}
 .tiercard.animate{transition:transform .18s ease, opacity .18s ease}
-.tiercard .uname{font-weight:700;font-size:clamp(21px,4.6vw,29px);line-height:1.3;max-width:100%;overflow-wrap:anywhere;text-align:center}
+.tiercard .uname{font-weight:700;font-size:clamp(21px,4.6vw,29px);line-height:1.3;max-width:100%;text-align:center}
 .tiercard .dname{color:var(--muted);margin-top:6px;text-align:center}
 .tiercard .meta{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 /* On top of the card, which fills the whole width on a phone, but clear of the name: up and down, the label stands on the side the card is leaving */
@@ -78,16 +78,13 @@ select,label{max-width:100%}
 /* set as a column: lines there's no room for go to a second one, out of sight, instead of being cut through the middle */
 .tiercard .note{font-size:14px;color:var(--muted);text-align:center;margin:12px 0 0;max-height:4.7em;overflow:hidden;columns:1;orphans:1;widows:1}
 #howto p{flex:1 1 280px}
-/* on a phone the card gets the height that's left, so that every pile is on the screen with it */
+/* On a phone the card gets the height that's left, so that every pile is on the screen with it. --rest is what everything else takes: fitCard measures it. */
 @media (max-width:600px){
   .wrap{padding-top:8px} .tiercard{padding:14px 18px} .hintlabel.l,.hintlabel.r{top:-30px}
-  .stage{height:clamp(230px,100svh - 320px,440px)} .stage:has(+.legend :nth-child(5)),.mx .stage{height:clamp(230px,100svh - 372px,440px)}
+  @supports (height:1svh){.stage{min-height:clamp(150px,100svh - var(--rest,320px),440px)}}
 }
 /* and on a short one the heading makes way for it. A screen reader still says it. */
-@media (max-width:600px) and (max-height:640px){
-  #triagehead{position:absolute;clip-path:inset(50%)}
-  .stage{height:max(230px,100svh - 274px)} .stage:has(+.legend :nth-child(5)),.mx .stage{height:max(230px,100svh - 326px)}
-}
+@media (max-width:600px) and (max-height:640px){#triagehead{position:absolute;clip-path:inset(50%)}}
 /* ---- lists / results ---- */
 .tick{display:flex;gap:9px;align-items:flex-start;margin:7px 0} .tick input{margin:5px 0 0;flex:none}
 .apply{border-left:6px solid var(--accent)} .apply h3{margin-top:14px} .pickscroll{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:2px 12px;margin-top:8px}
@@ -997,10 +994,11 @@ class SessionEngine {
     const i = this.rankedIds(tierKey).indexOf(id);
     return i >= 0 ? i + 1 : null;
   }
-  setRanking(tierKey, orderedIds, method){
+  /* run = the duels this order comes from, if they were stopped halfway (DuelRun.state) */
+  setRanking(tierKey, orderedIds, method, run){
     this.undoStack.push({ kind: "rank", tierKey, prev: this.rankings[tierKey] || null, run: this.duels[tierKey] || null });
     this.rankings[tierKey] = { orderedIds: orderedIds.slice(), method, completedAt: Date.now() };
-    delete this.duels[tierKey];
+    if (run) this.duels[tierKey] = run; else delete this.duels[tierKey];
   }
   clearRanking(tierKey){
     const prev = this.rankings[tierKey] || null, run = this.duels[tierKey] || null;
@@ -1427,11 +1425,13 @@ function makeStore(getIdb, getLocal){
       const b = local((l) => JSON.parse(l.getItem("wn:" + k)));
       return b && (!a || (b.savedAt || 0) > (a.savedAt || 0)) ? b : a;
     }),
-    set: (k, v) => inTurn(async () => {
-      v = Object.assign({}, v, { savedAt: Date.now() });
-      try { await idb("readwrite", (st) => st.put(v, k)); local((l) => l.removeItem("wn:" + k)); return true; }
-      catch (e){ return !!local((l) => { l.setItem("wn:" + k, JSON.stringify(v)); return true; }); }
-    }),
+    set: (k, v) => {
+      v = Object.assign(JSON.parse(JSON.stringify(v)), { savedAt: Date.now() });      // a copy, made now: the list goes on changing while this waits its turn
+      return inTurn(async () => {
+        try { await idb("readwrite", (st) => st.put(v, k)); local((l) => l.removeItem("wn:" + k)); return true; }
+        catch (e){ return !!local((l) => { l.setItem("wn:" + k, JSON.stringify(v)); return true; }); }
+      });
+    },
     del: (k) => inTurn(async () => {
       const gone = local((l) => { l.removeItem("wn:" + k); return true; });
       try { await idb("readwrite", (st) => st.delete(k)); return !!gone; } catch (e){ return false; }
@@ -1767,6 +1767,14 @@ function renderLegend(){
   if (S.phase !== "binary" && S.layout !== "swipe") cell("w", { key: "bin", name: S.binName, color: "var(--bin)" }, "Space");
   const again = at && leg.querySelector('[data-d="' + at + '"]:enabled'); if (again) again.focus({ preventScroll: true });     // the row was redrawn under the keyboard
 }
+/* How much of the screen everything but the card takes, down to the last pile. The font decides where lines break, and every phone has its own, so it's measured. */
+function fitCard(){
+  const stage = $("#stage"), note = stage.querySelector(".note"), high = (e) => e.getBoundingClientRect().height; if (note) note.style.maxHeight = "";
+  stage.style.setProperty("--rest", Math.ceil($("#legend").getBoundingClientRect().bottom + window.scrollY - high(stage)) + 8 + "px");
+  const over = high(stage) - parseFloat(getComputedStyle(stage).minHeight);
+  if (note && over > 0) note.style.maxHeight = Math.max(22, high(note) - over) + "px";      // too much for this screen: the note gives way first, down to one line
+}
+window.addEventListener("resize", fitCard);
 function renderStats(){
   const st = S.stats();
   if (parked){ $("#statbar").textContent = people(S.decisions) + " judged  ·  no end in sight" + (practice.job ? "  ·  you're now " + practice.job : ""); return; }
@@ -1798,7 +1806,7 @@ function renderCard(){
       cur.ts ? badge("since " + when(new Date(cur.ts * 1000))) : null,
       cur.last ? badge("last posted " + when(new Date(cur.last + "T12:00"))) : null,
       url ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: "small", title: "Opens in a new tab" }, (siteOf(url) ? "profile" : (toUrl(url) || { host: "link" }).host) + " ↗") : null));      // a site Winnow doesn't know goes by its address
-  stage.append(cardEl);
+  stage.append(cardEl); fitCard();
   attachGestures(cardEl);
 }
 let manyPlatforms = false;               // then each card says where the person is
@@ -1876,7 +1884,7 @@ onClick("#renamebtn", (e) => {
     m.append(el("div", { class: "row", style: "margin-top:12px" },
       el("button", { class: "primary", onclick: () => {
         S.tiers.forEach((t, i) => { const v = inputs[i].value.trim(); if (v) t.name = v; });
-        touched(); renderLegend(); close();
+        touched(); renderLegend(); fitCard(); close();
       } }, "Save"),
       el("button", { class: "quiet", onclick: close }, "Cancel")));
   });
@@ -2226,7 +2234,8 @@ function openRankRouter(tierKey){
 }
 
 /* ---------- accessible reorder (FR-22, NFR-8, ADR-002: hand-rolled) ---------- */
-/* One controller powers both the reorder screen and the top-K "picked" list. opts.saved = the order as it's stored now. */
+/* One controller powers both the reorder screen and the top-K "picked" list. opts.saved = the order as it's stored now,
+   opts.limit() = how many of the list would be stored, if not all. */
 function makeReorderList(listEl, ids, opts){
   opts = opts || {};
   let order = ids.slice();
@@ -2337,7 +2346,7 @@ function makeReorderList(listEl, ids, opts){
     });
   }
   render();
-  return { get: () => order.slice(), changed: () => order.join("\n") !== opts.saved.join("\n"), set: (ids2) => { order = ids2.slice(); grabbed = preGrabOrder = null; render(); }, render };
+  return { get: () => order.slice(), changed: () => order.slice(0, opts.limit && opts.limit()).join("\n") !== opts.saved.join("\n"), set: (ids2) => { order = ids2.slice(); grabbed = preGrabOrder = null; render(); }, render };
 }
 
 /* ---------- reorder screen (small/mid tiers) ---------- */
@@ -2428,10 +2437,10 @@ onClick("#duelcancel", () => {
   if (now.placed > 1) toast("Duels discarded.", () => { putDuel(key, now); drawResults(); });
 });
 function commitDuel(complete){
-  const t = S.tierByKey(duelTier), n = duel.comparisons, order = duel.committed();
+  const t = S.tierByKey(duelTier), n = duel.comparisons, order = duel.committed(), rest = complete ? null : duel.state();
   duel = null;
   if (order.length >= 2){                      // one person isn't an order
-    S.setRanking(duelTier, order, complete ? "duel" : "duel-partial"); touched();
+    S.setRanking(duelTier, order, complete ? "duel" : "duel-partial", rest); touched();
     toast(complete ? "“" + t.name + "” fully ordered" + (n ? " in " + n + (n === 1 ? " choice" : " choices") : "") + "."
                    : "Kept a valid partial order of " + order.length + " — everyone else stays unranked. You can carry on later.", undoOrder);
   } else { putDuel(duelTier, duelOld); toast("Nobody was placed yet, so there's nothing to keep."); }
@@ -2446,7 +2455,7 @@ function openTopK(ids, tierKey){
   $("#topkhead").textContent = "Top picks in “" + t.name + "” (" + n + " people)";
   const was = S.rankedIds(tierKey), kval = $("#kval"), limit = () => clamp(Math.floor(kval.value) || RANK_THRESHOLDS.topKDefault, 1, n);
   kval.max = n; kval.value = Math.max(RANK_THRESHOLDS.topKDefault, was.length); kval.value = limit();
-  const ctrl = topkCtrl = makeReorderList($("#picked"), was, { saved: was, removable: true, onRemove: renderPool });
+  const ctrl = topkCtrl = makeReorderList($("#picked"), was, { saved: was, limit, removable: true, onRemove: renderPool });
   kval.onchange = () => {
     kval.value = limit(); const over = ctrl.get().length - limit();
     if (over > 0) toast("Only the first " + limit() + " will be saved. That leaves out the last " + over + ".");

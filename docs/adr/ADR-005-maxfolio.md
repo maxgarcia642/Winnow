@@ -17,7 +17,7 @@
 
 **Trade-offs accepted:**
 
-- **Size.** Maxfolio and the new look took `index.html` from 129 KB to 150 KB (from 40 KB to 49 KB gzipped). The plan's budget is 150 KB gzipped, and both pages together now use 80 KB of it.
+- **Size.** Maxfolio and the new look added 21 KB to `index.html`, 9 KB of it after gzip. The plan's budget is 150 KB gzipped, and both pages together use 81 KB of it.
 - **Sources.** Each trick names the research behind it. The abstracts or records of Maertens et al. (2021), Rajkumar et al. (2022) and Monge Roffarello et al. (2023) were checked for this change. The other references come from Maxfolio's own notes and still need a second look.
 - **No evidence yet that it helps.** Nobody has tested whether practising here makes anyone better at spotting these tricks elsewhere. The screen says that too.
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: MIT
-   Opens the real pages in a real browser, goes through a whole session and counts every request on the way,
+   Opens the real pages in a real browser, goes through a whole session, connects a made-up account, and counts every request on the way,
    the service worker's included (guide, chapter 20). Needs Chrome, Edge or Chromium, and nothing else.
      node tests/browser.mjs
      CHROME=/path/to/chrome      if it isn't in the usual place
-     AXE=/path/to/axe.min.js     also run axe-core's accessibility rules on every screen, in light and in dark
+     AXE=/path/to/axe.min.js     also run axe-core's accessibility rules on every screen it comes to, in light and in dark
      PATIENCE=4                  wait four times as long, on a busy computer */
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -38,14 +38,31 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const site = "http://localhost:" + server.address().port + "/";
 
+/* GitHub, played by this file: two public lists of made-up people, and a follow button. The browser hands these answers to the connector whenever it asks
+   api.github.com. So the page runs as it is, under its own policy, and nothing leaves this computer. */
+const TOKEN = "github_pat_" + "a".repeat(30);
+const hub = { me: "fern-dev", following: ["ada-moss", "bram-quill", "cleo-reed"], followers: ["cleo-reed", "dov-alder"], changes: [] };
+function answer({ method, url, headers }){
+  const at = new URL(url).pathname, me = "/users/" + hub.me, who = at.replace("/user/following/", ""), people = (names) => [200, names.map((login) => ({ login }))];
+  if (method === "OPTIONS") return [204];
+  if (at === me + "/following") return people(hub.following);
+  if (at === me + "/followers") return people(hub.followers);
+  if (at !== me && headers.Authorization !== "Bearer " + TOKEN) return [401, { message: "Requires authentication" }];
+  if (at === me || at === "/user") return [200, { login: hub.me, following: hub.following.length, followers: hub.followers.length }];
+  if (who === at || !/^(PUT|DELETE)$/.test(method)) return [404, { message: "Not Found" }];
+  hub.changes.push((method === "PUT" ? "follow " : "unfollow ") + who);
+  hub.following = hub.following.filter((n) => n !== who).concat(method === "PUT" ? who : []);
+  return [204];
+}
+
 /* ---------------- the browser, over its DevTools protocol ---------------- */
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "winnow-test-")), downloads = path.join(dir, "downloads");
 const child = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + dir, "--no-first-run", "--no-default-browser-check", "--disable-extensions",
   "--disable-component-extensions-with-background-pages", "--disable-component-update", "--disable-sync", "--disable-gpu", "--mute-audio", "--disable-features=Translate,MediaRouter,OptimizationHints",
   "--disable-background-networking", "--window-size=1000,860", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost", "about:blank"], { stdio: "ignore" });
 const giveUp = setTimeout(() => finish(new Error("the whole run took too long")), 240000 * PATIENCE);
-let ws, tab, count = 0, asked = 0;      // asked: how often the page wanted to know if you really mean to leave
-const waiting = new Map(), sessions = new Map(), requests = [], errors = [];      // sessions: id -> { type, targetId }
+let ws, tab, home, count = 0, asked = 0;      // tab: the window being used, home: the first one. asked: how often a page wanted to know if you really mean to leave
+const waiting = new Map(), sessions = new Map(), requests = [], errors = [];      // sessions: id -> { type, targetId, openerId }
 /* every question gets an answer or an error, so nothing can wait forever */
 const send = (method, params, sessionId) => new Promise((yes, no) => {
   const id = ++count, late = setTimeout(() => { waiting.delete(id); no(new Error(method + ": no answer")); }, 30000 * PATIENCE);
@@ -83,11 +100,18 @@ async function connect(){
     if (d.method === "Target.attachedToTarget"){
       /* it waits until we're listening, so not even its first request is missed */
       sessions.set(p.sessionId, p.targetInfo);
-      for (const m of ["Network.enable", "Runtime.enable", "Log.enable", "Page.enable", "Runtime.runIfWaitingForDebugger"]) send(m, {}, p.sessionId).catch(() => {});
+      const github = { patterns: [{ urlPattern: "https://api.github.com/*" }] };
+      for (const m of ["Network.enable", "Runtime.enable", "Log.enable", "Page.enable", "Fetch.enable", "Runtime.runIfWaitingForDebugger"]) send(m, m === "Fetch.enable" ? github : {}, p.sessionId).catch(() => {});
     }
-    /* our own tab and every worker. The browser has pages of its own open, which are not our business. */
-    const from = sessions.get(d.sessionId); if (!from || (d.sessionId !== tab && !/worker|iframe/.test(from.type))) return;
-    if (d.method === "Network.requestWillBeSent" && !/^(data|blob):/.test(p.request.url)) requests.push({ by: from.type, url: p.request.url });
+    if (d.method === "Target.detachedFromTarget") sessions.delete(p.sessionId);
+    /* our own tab, the windows it opens and every worker. The browser has pages of its own open, which are not our business. */
+    const from = sessions.get(d.sessionId); if (!from || (d.sessionId !== home && !from.openerId && !/worker|iframe/.test(from.type))) return;
+    if (d.method === "Network.requestWillBeSent" && !/^(data|blob):/.test(p.request.url)) requests.push({ by: from.openerId ? "connector" : from.type, url: p.request.url });
+    if (d.method === "Fetch.requestPaused"){
+      const [responseCode, body] = answer(p.request), allow = { origin: "*", methods: "GET, PUT, DELETE", headers: "accept, authorization, x-github-api-version" };
+      send("Fetch.fulfillRequest", { requestId: p.requestId, responseCode, responseHeaders: Object.entries(allow).map(([k, value]) => ({ name: "access-control-allow-" + k, value })),
+        body: body && Buffer.from(JSON.stringify(body)).toString("base64") }, d.sessionId).catch(() => {});
+    }
     if (d.method === "Page.javascriptDialogOpening"){ asked++; send("Page.handleJavaScriptDialog", { accept: true }, d.sessionId).catch(() => {}); }
     if (d.method === "Runtime.exceptionThrown") errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
     if (d.method === "Runtime.consoleAPICalled" && p.type === "error") errors.push(p.args.map((a) => a.value || a.description).join(" "));
@@ -117,7 +141,9 @@ async function click(what){
   const at = await until("a way to press " + what, () => ev("(() => { const e = " + find + "; if (!e || !e.offsetParent || e.disabled) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return e.contains(document.elementFromPoint(x, y)) ? { x, y } : null; })()").catch(() => null));
   for (const type of ["mousePressed", "mouseReleased"]) await cmd("Input.dispatchMouseEvent", Object.assign({ type, button: "left", clickCount: 1 }, at));
 }
-const CODES = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Escape: 27, " ": 32 };
+const type = (text) => cmd("Input.insertText", { text });      // into the box that has the focus
+const choose = (sel, value) => ev("(() => { const s = document.querySelector(" + JSON.stringify(sel) + "); s.value = " + JSON.stringify(value) + "; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+const CODES = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Escape: 27, Enter: 13, " ": 32 };
 async function key(k){ for (const type of ["rawKeyDown", "keyUp"]) await cmd("Input.dispatchKeyEvent", { type, key: k, code: k === " " ? "Space" : k, windowsVirtualKeyCode: CODES[k] }); }
 /* a key that should bring up the next card, or the next pair */
 async function next(k, sel, screen){ const was = await words(sel); await key(k); await see("document.querySelector('#screen-" + screen + ".active') === null || document.querySelector(" + JSON.stringify(sel) + ").innerText !== " + JSON.stringify(was)); }
@@ -145,7 +171,7 @@ async function sweep(where){
 try {
   await connect();
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
-  tab = await until("a tab", () => ([...sessions].find(([, t]) => t.targetId === targetId) || [])[0]);
+  home = tab = await until("a tab", () => ([...sessions].find(([, t]) => t.targetId === targetId) || [])[0]);
   await look("light");
 
   console.log("\n== Opened from disk ==");
@@ -175,14 +201,19 @@ try {
   from = requests.length;
   await click("#helpbtn"); await see("document.querySelector('#modalback.open')"); await sweep("Help"); await key("Escape");
   await click("#demobtn");
-  await ev("(() => { const s = document.querySelector('#presetsel'); s.value = 'dunbar'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  await choose("#presetsel", "dunbar");
   const edges = await ev("[...document.querySelectorAll('#tierpreview .cell')].map((c) => getComputedStyle(c).borderLeftColor)");
   ok(edges.length === 5 && new Set(edges).size === 5, "five piles, each with its own colour", edges);
   await click("#startbtn"); await showing("triage"); await sweep("Cards");
-  /* on a phone the card fills the screen's width. Hold it to the right, look, and bring it back. */
+  /* every phone has a font of its own, and the font decides how many lines things take */
   await cmd("Emulation.setDeviceMetricsOverride", { width: 375, height: 553, deviceScaleFactor: 1, mobile: false }); await see("innerWidth === 375");
-  const below = await ev("(() => { scrollTo(0, 0); return [...document.querySelectorAll('#legend button')].filter((b) => b.getBoundingClientRect().bottom > innerHeight).map((b) => b.innerText); })()");
-  ok(!below.length, "on a small phone the card and all five piles are on the screen together", below);
+  for (const [font, name] of [["", "this computer's font"], ["Verdana, 'DejaVu Sans', sans-serif", "a wide font"]]){
+    await ev("(() => { document.documentElement.style.setProperty('--font', " + JSON.stringify(font) + "); dispatchEvent(new Event('resize')); scrollTo(0, 0); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))); })()");
+    const below = await ev("[...document.querySelectorAll('#legend button')].filter((b) => b.getBoundingClientRect().bottom > innerHeight).map((b) => b.innerText)");
+    ok(!below.length, "on a small phone the card and all five piles are on the screen together, in " + name, below);
+  }
+  await ev("document.documentElement.style.removeProperty('--font')");
+  /* there the card fills the screen's width. Hold it to the right, look, and bring it back. */
   const card = await ev("(() => { scrollTo(0, 0); const r = document.querySelector('.tiercard').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height * 0.7 }; })()");
   const hold = (type, by) => cmd("Input.dispatchMouseEvent", { type, x: card.x + by, y: card.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
   await hold("mousePressed", 0); for (const by of [40, 80, 150]) await hold("mouseMoved", by);
@@ -207,11 +238,18 @@ try {
   await click("#reodone"); await showing("results");
 
   await click("=Rank"); await click("=Quick duels"); await showing("duel"); await sweep("Duels");
-  let choices = 0; while (await ev("!!document.querySelector('#screen-duel.active')")) await next(choices++ % 3 ? "ArrowLeft" : "ArrowRight", ".duelpair", "duel");
+  let choices = 0; const duel = () => next(choices++ % 3 ? "ArrowLeft" : "ArrowRight", ".duelpair", "duel"), most = async () => (await words("#duelprog")).match(/at most (\d+)/)[1];
+  while (choices < 12) await duel();
+  const left = await most(); await click("#duelstop"); await showing("results"); await click("=Carry on duels"); await showing("duel");
+  ok(await most() === left && left < 69 - 12 + 1, "duels stopped after 12 choices carry on where they were, with at most " + left + " to go", await most());
+  while (await ev("!!document.querySelector('#screen-duel.active')")) await duel();
   ok(choices > 19 && choices <= 69, "20 people ordered in " + choices + " choices, never more than 69");
 
   await click("=Rank"); await showing("topk"); await click("=＋ pick"); await click("=＋ pick"); await sweep("Top picks");
   await click("#topkdone"); await showing("results");
+  await ev("[...document.querySelectorAll('.tierblock')].find((b) => /top 2/.test(b.innerText)).querySelectorAll('button').forEach((b) => { if (b.innerText === 'Re-rank') b.click(); })"); await showing("topk");
+  const unsaved = "orderUnsaved()", same = await ev(unsaved); await choose("#kval", "1");
+  ok(!same && await ev(unsaved), "asking for fewer top picks is a change, so closing the tab would ask first"); await click("#topkcancel"); await showing("results");
 
   await click("#dlcsv");
   const csv = await until("the CSV", () => { const f = fs.existsSync(downloads) && fs.readdirSync(downloads).find((n) => n.endsWith(".csv")); return f && fs.readFileSync(path.join(downloads, f), "utf8"); });
@@ -236,6 +274,38 @@ try {
   from = requests.length;
   await open(site + "connect.html"); await sweep("Connector");
   ok(requests.slice(from).every((r) => r.url.startsWith(site)), "it asks nobody anything until you do", requests.slice(from));
+
+  console.log("\n== An account: load, sort, change, undo ==");
+  from = requests.length;
+  await open(site); await click("[data-connect=github]");
+  const connector = await until("the connector's window", () => ([...sessions].find(([, t]) => t.openerId === targetId) || [])[0]), title = (t) => see("document.querySelector('h1').innerText.startsWith(" + JSON.stringify(t) + ")");
+  tab = connector; await look("light"); await see("document.querySelector('#handle')"); await sweep("Connector, whose lists");
+  await type(hub.me); await key("Enter"); await title("Sent 4 people"); await sweep("Connector, lists sent");
+  tab = home; await see("/^4 people/.test(document.querySelector('#startcount').innerText)"); await click("#startbtn"); await showing("triage");
+  const wish = { "ada-moss": "ArrowLeft", "dov-alder": "ArrowUp" };
+  for (let i = 0; i < 4; i++) await next(wish[(await words(".tiercard .uname")).replace(/[^\w-]/g, "")] || "ArrowRight", "#statbar", "triage");
+  await showing("results"); await sweep("What would change"); await click("=Apply 2 changes");
+  tab = connector; await title("Sign in"); await sweep("Connector, sign-in"); await click("#pw"); await type(TOKEN); await click("=Sign in");
+  await title("Ready to change"); await sweep("Connector, before");
+  ok(!hub.changes.length, "nothing has changed before you say so", hub.changes);
+  await click("#go"); await title("Done"); await sweep("Connector, after");
+  ok(hub.changes.sort().join() === "follow dov-alder,unfollow ada-moss", "then exactly the two changes you picked are made", hub.changes);
+  const kept = await ev("JSON.stringify([document.documentElement.outerHTML, { ...localStorage }, { ...sessionStorage }, document.cookie])");
+  ok(kept.length > 1000 && !kept.includes(TOKEN), "the sign-in is neither on the page nor in the browser's storage");
+  hub.changes = []; await click("=Undo 2 changes"); await title("Undone");
+  ok(hub.changes.sort().join() === "follow ada-moss,unfollow dov-alder", "and both are taken back again", hub.changes);
+  await click("=Disconnect and close").catch(() => {});      // it can be gone before it answers
+  await until("the connector to close", () => !sessions.has(connector)); tab = home;
+  const asks = requests.slice(from).filter((r) => !r.url.startsWith(site));
+  ok(asks.length && asks.every((r) => r.by === "connector" && r.url.startsWith("https://api.github.com/")), "only the connector went online, and only to GitHub (" + asks.length + " requests)", asks);
+  ok(!errors.length, "no errors in either console", errors); errors.length = 0;
+
+  console.log("\n== A platform nobody can connect to ==");
+  from = requests.length;
+  await open(site); await ev("document.querySelector('#pastebox').value = '@ada.moss\\n@bram.quill'"); await choose("#listrole", "following"); await choose("#listplat", "threads"); await click("#pastebtn");
+  await click("#startbtn"); await showing("triage"); for (let i = 0; i < 2; i++) await next("ArrowLeft", "#statbar", "triage");
+  await showing("results"); await click("=Go through 2 on Threads"); await showing("guided"); await sweep("One profile at a time");
+  ok(/Unfollow/.test(await words("#guidecard")) && requests.slice(from).every((r) => r.url.startsWith(site)), "it says what to press there, and opens no profile until you ask", await words("#guidecard"));
 
   console.log("\n== Offline ==");
   server.close(); server.closeAllConnections();
