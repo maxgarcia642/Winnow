@@ -298,8 +298,6 @@ section("Exports + lossless re-import");
   ok(lines[0].split(",").includes("rank") && lines[0].split(",").includes("cadence"), "CSV header has rank + cadence (professional)");
   const t1lines = lines.filter(l => l.includes(",Strategic,"));
   ok(t1lines.length === 100, "all 100 t1 rows exported");
-  const rankedLines = t1lines.filter(l => /,([1-9]|10),/.test("," + l.split(",")[4] + ","));
-  // robust parse instead:
   const csvrows = W.csvRows(csv); const head = csvrows[0];
   const rIdx = head.indexOf("rank"), tIdx = head.indexOf("tier");
   const t1rows = csvrows.slice(1).filter(r => r[tIdx] === "Strategic");
@@ -567,7 +565,7 @@ section("Saving on this device");
     ok(second === true && st.data.get("k").n === 1 && (await slowly(x.get("k"))).n === 2, "a full database falls back to the second store, and the newer copy is the one that opens");
     st.full = false; await x.set("k", { n: 3 });
     ok((await x.get("k")).n === 3 && st.l.size === 0, "back to one copy as soon as the database works again");
-    st.slow = 30; x.set("k", { n: 4 }); const wiped = await slowly(x.del("k"));
+    st.slow = 40; const slow = x.set("k", { n: 4 }); await new Promise((r) => setTimeout(r, 10)); st.slow = 0; const wiped = await slowly(x.del("k")); await slow;
     ok(wiped === true && st.data.size === 0 && st.l.size === 0 && await x.get("k") === undefined, "a wipe right after a slow save leaves nothing behind");
   }
   {
@@ -626,6 +624,10 @@ section("Orders, undo and pace");
   s.putBack("a"); s.assign("bin");
   const left = s.duelsLeft("t1");
   ok(left === null || (left.placed < 2 ? false : left.ids.length === 3), "and adapt when someone has left the circle");
+
+  const cut = (gone) => { const x = new W.SessionEngine().init(["a", "b", "c", "d", "e"].map((n) => W.makeEntry(n)), {}); while (!x.done()) x.assign("t1"); x.duels.t1 = { ids: ["a", "b", "c", "d", "e"], placed: 3, lo: 0, hi: 1 }; if (gone){ x.putBack(gone); x.assign("t2"); } const l = x.duelsLeft("t1"); return [l.ids.join(""), l.placed, l.lo, l.hi].join(); };
+  ok(cut() === "abcde,3,0,1" && cut("e") === "abcd,3,0,1", "a duel carries on in the middle of placing someone");
+  ok(cut("a") === "bcde,2,0,2" && cut("d") === "abce,3,0,3", "but starts that person again when somebody they were compared with has left, or they have themselves");
 
   const F = "followers", G = "following", P = (id, src) => W.makeEntry(id, { platform: "bluesky", sources: src }), p = new W.SessionEngine().init([P("mine", [G]), P("fan", [F]), P("odd", [])], {});
   const now = (id) => W.relationOf(p, p.byId.get("bluesky:" + id)).iFollow, clean = (id) => !p.applied["bluesky:" + id];

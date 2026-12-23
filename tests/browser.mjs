@@ -150,6 +150,7 @@ try {
   await click("=Got it"); await click("#demobtn"); await click("#startbtn"); await showing("triage");
   for (const k of ["ArrowRight", "ArrowLeft", "ArrowUp"]) await next(k, "#statbar", "triage");
   ok(requests.length === loaded, "and for nothing while you sort", requests.slice(loaded));
+  ok(!errors.length, "no errors in the console", errors); errors.length = 0;
 
   console.log("\n== On a web address, first visit ==");
   let from = requests.length;

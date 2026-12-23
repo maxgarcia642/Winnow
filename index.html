@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-L5Xvimxldh8JGu9kR2Rhp7LkKHmFzU7sSgABsn5DUsS7auBmtot70uPusoUxSp8F'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-6wMr3YKhmuZzdAD/O7CQX9Rzr4gxvzDS+iUnFzSP/6MonCn4z6eWhhVhhrwWqPSW'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Winnow with Maxfolio</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -498,7 +498,7 @@ function parsePaste(text){
   const entries = [], errors = [], seen = new Set(), lines = String(text || "").split(/\r\n|\r|\n/); let total = 0;
   lines.forEach((line, i) => {
     if (!line.trim()) return;
-    for (const raw of splitPeople(line.trim().replace(/^[-•·*\u2022]+\s*/, "").replace(/^\d+(\)\s*|\.\s+)/, ""))){
+    for (const raw of splitPeople(line.trim().replace(/^[-•·*]+\s*/, "").replace(/^\d+(\)\s*|\.\s+)/, ""))){
       const s = trimList(raw), bad = (reason) => { errors.push({ line: i + 1, reason, raw }); }; total++;
       if (s.length > 1000){ bad("too long to be one person"); continue; }
       const paren = s.match(/\(@([^\s()]+)\)/), isLink = LINK.test(s), link = isLink ? profileFromUrl(s) : null, toks = s.split(/[\s,;]+/);
@@ -2554,8 +2554,8 @@ function columns(title, rows, step, hot){
 
 /* ---------- help, onboarding + boot ---------- */
 const HELP = [
-  ["Swiping", "Right keeps someone, left lets them go, up follows them back, down is for not sure. The arrow keys and the pile buttons do the same. Z takes back the last thing you did and S puts someone at the end. On the results screen, ↩ next to a name sorts that person again."],
-  ["Circles", "Under step 2 you can sort into four circles instead. Space sets someone aside. The names are yours to change."],
+  ["Swiping", "In the quick sweep, right keeps someone, left lets them go, up follows them back and down is for not sure. The arrow keys and the buttons under the card do the same. Z takes back the last thing you did and S puts someone at the end. On the results screen, ↩ next to a name sorts that person again."],
+  ["Circles", "Under step 2 you can sort into four circles instead. Then every direction is a circle, with ← for the first one, and Space sets someone aside. The buttons under the card say which is which. The names are yours to change."],
   ["Putting a circle in order", "Only if you want to. Drag the list, answer quick duels (“who's closer?”) or pick a top few. You can switch halfway, stop early, and undo it."],
   ["Making the changes", "On Bluesky, Mastodon and GitHub a second window signs you in, shows you the full list and makes the changes. Everywhere else Winnow opens each profile, you press the button, and it keeps count."],
   ["What's kept", "Nothing, until you press Save or download a file. Swiping never changes an account."],
@@ -2580,6 +2580,8 @@ fillPresets();
 refreshStartState();
 checkResume();
 maybeOnboard();
+/* a page opened from a file can't be installed, and asking for the manifest there would only put an error in the console */
+if (LOCAL) $('link[rel="manifest"]').remove();
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")){
   const had = navigator.serviceWorker.controller;              // nobody was in charge on a first visit, so that one says nothing
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) toast("Winnow was updated.", () => location.reload(), "Reload"); });

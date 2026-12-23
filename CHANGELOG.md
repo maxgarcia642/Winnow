@@ -59,6 +59,7 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - On a plain http address the copy buttons did nothing at all.
 - Screen readers weren't told that a new screen had opened, who the next person was, or which two people a duel was about.
 - Right-to-left names could scramble the line they were on.
+- Opened from a file, the page asked for its manifest, which browsers refuse, and left an error in the console.
 - The file picker sat inside the drop box's button, the page had no main landmark, and the top picks screen skipped a heading level. All three confuse screen readers.
 
 ## Unreleased (build guide, 2026-11-24)

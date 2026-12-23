@@ -165,7 +165,8 @@ export async function connectorTests(ok, section){
     ok((await a.act({ kind: "unfollow", rid: "social.example/5", username: "y" })).status === "failed", "a server that says yes but changes nothing isn't believed");
     const act = async (kind, id) => (await a.act({ kind, rid: "social.example/" + id, username: "z" })).status;
     ok(await act("follow", 3) === "already" && !st.calls.includes("follow 3"), "someone you follow already isn't followed again, and Undo won't unfollow them");
-    ok(await act("unfollow", 7) === "already" && st.calls.includes("unfollow 7"), "someone you don't follow counts as already done, though a request they haven't answered is taken back");
+    const seven = await a.act({ kind: "unfollow", rid: "social.example/7", username: "z" });
+    ok(seven.status === "already" && /taken back/.test(seven.why) && st.calls.includes("unfollow 7"), "someone you don't follow counts as already done. A request they haven't answered is taken back, and it says so");
     ok(await act("unfollow", 6) === "done" && await act("unfollow", 6) === "already", "a request made in this run can be undone, once");
     let sent = null; a.leave((u, b) => { sent = [u, b.get("token")]; });
     ok(sent && sent[0] === "https://social.example/oauth/revoke" && sent[1] === "tok", "closing the window still cancels the sign-in");
@@ -191,7 +192,7 @@ export async function connectorTests(ok, section){
     ok(await fails(() => a.tokenSignIn(T2), /belongs to @Moss, not @Fern/) && !a.signedIn, "so is a token that belongs to someone else");
     await a.tokenSignIn(T); await a.prepare([], {});
     ok((await a.act({ kind: "unfollow", username: "Moss" })).status === "done" && (await a.act({ kind: "unfollow", username: "Moss" })).status === "already" && st.del === 1, "unfollow once, then it's already done");
-    ok((await a.act({ kind: "follow", username: "wren" })).status === "done" && st.put === 1, "follow");
+    ok((await a.act({ kind: "follow", username: "wren" })).status === "done" && (await a.act({ kind: "follow", username: "wren" })).status === "already" && st.put === 1, "follow once, too");
     const no = await a.act({ kind: "follow", username: "heath" }), gone = await a.act({ kind: "follow", username: "ghost" });
     ok(no.status === "failed" && /Followers/.test(no.why) && gone.status === "gone", "a 404 for lack of permission isn't mistaken for a deleted account");
     ok(await a.revoke() && st.killed === T && st.anon && !a.signedIn, "the token can be killed at GitHub from here");

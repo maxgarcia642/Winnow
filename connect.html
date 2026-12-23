@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-2Om0MmAMXCSsQU/LhsdmwW04AmC0HDV7ulGMDZWOr69qmIF7TQ/HRV0Q+EwYgo0E'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-1j47pGN35V6XmI1NXP0cgKPnXwa0uoQ4iduDr24z+rEVThRlfOLixVcm7gCIXma9'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Winnow connector</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -386,7 +386,7 @@ function makeMastodon(net, env){
       now.add(key); return d.following ? { status: "done" } : { status: "done", why: "waiting for them to approve" };
     }
     if (it.kind === "unfollow" ? d.following : d.followed_by) return { status: "failed", why: "The server says nothing changed." };
-    if (it.kind === "unfollow"){ now.delete(key); if (!had) return { status: "already" }; }      // still sent: it also takes back a request they haven't answered
+    if (it.kind === "unfollow"){ now.delete(key); if (!had) return { status: "already", why: "a request still waiting is taken back" }; }      // so it's sent all the same. Whether there was one, Winnow can't see: that takes a permission it doesn't ask for
     return { status: "done" };
   };
   const revokeForm = () => form({ client_id: app.client_id, client_secret: app.client_secret, token });
@@ -695,7 +695,7 @@ async function execute(items, undoing){
   };
   go();
 }
-const LABEL = { done: (x) => VERB[x.item.kind][1].split(" ")[0] + (x.why ? ", " + x.why : ""), already: () => "already done", gone: (x) => x.why || "gone", failed: (x) => "failed: " + x.why };
+const LABEL = { done: (x) => VERB[x.item.kind][1].split(" ")[0] + (x.why ? ", " + x.why : ""), already: (x) => "already done" + (x.why ? "; " + x.why : ""), gone: (x) => x.why || "gone", failed: (x) => "failed: " + x.why };
 function finish(r, how, undoing, resume){
   const t = r.tally(), back = undoing ? [] : undoItems(r.results), lines = [t.done && plural(t.done, "change") + " made", t.already && t.already + " already done", t.gone && plural(t.gone, "account") + " not found", t.failed && t.failed + " failed", r.left && r.left + " not started"].filter(Boolean).join(" · ");
   say({ type: "finished", how, undoing: !!undoing, tally: t });
