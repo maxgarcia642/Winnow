@@ -8,7 +8,7 @@
 
 1. `index.html` still can't go online. Its Content-Security-Policy hasn't loosened: no `connect-src`, no outside scripts.
 2. A second page, `connect.html`, is the only part that can. It opens in its own window when you press a platform's button, loads your lists, signs you in, shows every change it is about to make, and makes them one at a time.
-3. The two pages talk by `postMessage`. Each checks the sender's window and origin, and checks every field it receives. The connector never sends a sign-in to the main page.
+3. The two pages talk by `postMessage`. Each listens only to the window it opened or was opened by. On a web address it also checks that the message comes from the same site; files opened from disk have no address to check. Each checks every field it receives. The connector never sends a sign-in to the main page.
 4. Once the connector knows which account you mean, it adds a stricter policy that allows only that account's servers, and lists them at the bottom of the window. Browsers only ever let a policy get tighter, so this can't be undone while the window is open.
 5. Sign-ins live in memory only. Closing the window forgets them. "Disconnect" also cancels them at Bluesky and Mastodon, and a GitHub token can be revoked from the window.
 6. It asks for the least the platform offers. Bluesky: create and delete follow records. Mastodon: read your own account, change follows. GitHub: a token limited to "Followers", valid for one day.

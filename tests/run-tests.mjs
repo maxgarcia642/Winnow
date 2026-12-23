@@ -25,7 +25,7 @@ const factory = new Function(CORE + `
            SessionEngine, worstInsertCost, expectedInsertCost, worstCaseTotal, expectedTotal,
            DuelRun, duelConsistent, RANK_THRESHOLDS, rankMethodsFor, exportCSV, exportJSON, importWinnowJSON,
            safeHref, PLATFORMS, KINDS, verbOf, stepsFor, profileUrl, profileFromUrl, nameOf, wrapPoints, withPlatform, EXPORT_FILE, parseExport, fixMeta,
-           peopleFromConnector, relationOf, buildPlan, recordApplied, forgetApplied,
+           peopleFromConnector, relationOf, buildPlan, recordApplied, recordUndone, linkFor, makeStore,
            PATTERNS, Meter, dealPeople, countsFor, POST_FILE, postTimes, postStats };
 `);
 const W = factory();
@@ -112,7 +112,7 @@ section("Session engine (FR-5..FR-8)");
   ok(s.assignments[first.id] === "bin", "bin assignment");
   while (!s.done()) s.assign("t2");
   ok(s.done(), "session completes");
-  s.restoreFromBin(first.id);
+  s.putBack(first.id);
   ok(s.assignments[first.id] === undefined && !s.done(), "restore reopens the queue");
   s.assign("t3");
   ok(s.done() && s.assignments[first.id] === "t3", "restored card re-triaged");
@@ -195,16 +195,39 @@ section("Duel: bounds, consistency, anytime stop (FR-23 / gate G3)");
   }
   // estimate within ±10% of actual, averaged over seeds (gate G3 wording)
   {
-    let estSum = 0, actSum = 0;
-    for (let seed = 1; seed <= 8; seed++){
-      const ids = Array.from({ length: 30 }, (_, i) => "p" + i);
-      const d0 = new W.DuelRun(ids);
-      estSum += d0.estimateInitial();
-      const { d } = scriptedRun(30, seed + 100);
-      actSum += d.comparisons;
+    for (const n of [12, 30, 50]){
+      let estSum = 0, actSum = 0;
+      for (let seed = 1; seed <= 8; seed++){
+        estSum += new W.DuelRun(Array.from({ length: n }, (_, i) => "p" + i)).estimateInitial();
+        actSum += scriptedRun(n, seed + 100).d.comparisons;
+      }
+      const ratio = estSum / actSum;
+      ok(Math.abs(ratio - 1) <= 0.10, "n=" + n + ": initial estimate within 10% of actuals (ratio " + ratio.toFixed(3) + ")");
     }
-    const ratio = estSum / actSum;
-    ok(Math.abs(ratio - 1) <= 0.10, "initial estimate within 10% of actuals (ratio " + ratio.toFixed(3) + ")");
+  }
+  // the numbers shown during a run: never more left than "at most", and the guess never above it
+  {
+    let good = true;
+    for (const [n, seed] of [[2, 1], [7, 2], [30, 3], [50, 4]]){
+      const total = scriptedRun(n, seed).d.comparisons;
+      for (let stop = 0; stop <= total; stop++){
+        const { d } = scriptedRun(n, seed, stop), left = total - d.comparisons;
+        if (left > d.worstRemaining() || d.estimateRemaining() > d.worstRemaining() || (!left && d.worstRemaining())) good = false;
+      }
+    }
+    ok(good, "at every step the choices left stay within the number shown as the most");
+  }
+  // a run can be put away and carried on at any point, also from a file
+  {
+    let good = true;
+    for (let stop = 1; stop <= 60; stop += 3){
+      const a = scriptedRun(20, 8, stop), value = a.value, kept = JSON.parse(JSON.stringify(a.d.state()));
+      const d = new W.DuelRun(kept.ids, kept);
+      while (!d.complete()){ const p = d.currentPair(); if (!p) break; d.answer(value.get(p.candidate) > value.get(p.existing)); }
+      const order = d.committed(), whole = scriptedRun(20, 8).d;
+      if (order.join() !== whole.committed().join() || a.d.comparisons + d.comparisons !== whole.comparisons) good = false;
+    }
+    ok(good, "carrying on a run ends in the same order, with no choice asked twice");
   }
   // ANYTIME-STOP PROPERTY: every stop point of an n=12 run yields consistency (exhaustive)
   {
@@ -333,9 +356,9 @@ section("ZIP reader (FR-15)");
   const central = [0x50, 0x4b, 0x01, 0x02, ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(crc), ...u32(content.length), ...u32(content.length), ...u16(nameB.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(0), ...nameB];
   const eocd = [0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(1), ...u16(1), ...u32(central.length), ...u32(cdOff), ...u16(0)];
   const buf = new Uint8Array([...local, ...central, ...eocd]).buffer;
-  const ents = W.zipEntries(buf);
+  const zip = new Blob([buf]), ents = await W.zipEntries(zip);
   ok(ents.length === 1 && ents[0].name === name && ents[0].method === 0, "central directory parsed");
-  const data = await W.zipExtract(buf, ents[0]);
+  const data = await W.zipExtract(zip, ents[0]);
   const text = new TextDecoder().decode(data);
   const r = W.parseInstagramJSON(text, W.roleFromFilename(name));
   ok(r.entries.length === 1 && r.entries[0].username === "zip_person" && r.role === "following", "stored entry extracted → parsed end-to-end");
@@ -347,12 +370,26 @@ section("ZIP reader (FR-15)");
   const dl = [0x50, 0x4b, 0x03, 0x04, ...u16(20), ...u16(0), ...u16(8), ...u16(0), ...u16(0), ...u32(0), ...u32(comp.length), ...u32(raw.length), ...u16(dn.length), ...u16(0), ...dn, ...comp];
   const dc = [0x50, 0x4b, 0x01, 0x02, ...u16(20), ...u16(20), ...u16(0), ...u16(8), ...u16(0), ...u16(0), ...u32(0), ...u32(comp.length), ...u32(raw.length), ...u16(dn.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(0), ...dn];
   const dz = new Uint8Array([...dl, ...dc, 0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(1), ...u16(1), ...u32(dc.length), ...u32(dl.length), ...u16(0)]).buffer;
-  const de = W.zipEntries(dz)[0];
-  const dt = new TextDecoder().decode(await W.zipExtract(dz, de));
+  const dzip = new Blob([dz]), de = (await W.zipEntries(dzip))[0];
+  const dt = new TextDecoder().decode(await W.zipExtract(dzip, de));
   ok(de.method === 8 && W.parseInstagramJSON(dt, "").entries[0].username === "deflated_person", "compressed (deflate) entry inflated and parsed");
   ok(W.roleFromFilename(de.name) === "following", "role comes from the file, not from the followers_and_following folder");
   const win = new Uint8Array(dz.slice(0)); for (const at of [30, dl.length + 46]) for (let i = 0; i < dn.length; i++) if (win[at + i] === 0x2f) win[at + i] = 0x5c;
-  ok(W.EXPORT_FILE.test(W.zipEntries(win.buffer)[0].name) && W.EXPORT_FILE.test(de.name), "a ZIP made by Windows PowerShell has backslashes in its names, and works too");
+  ok(W.EXPORT_FILE.test((await W.zipEntries(new Blob([win])))[0].name) && W.EXPORT_FILE.test(de.name), "a ZIP made by Windows PowerShell has backslashes in its names, and works too");
+
+  // over 4 GB, or over 65,535 files, the real numbers move to a second record: same file, written that way
+  const u64 = (v) => [...u32(v), ...u32(0)], FULL = u32(0xffffffff), extra = [...u16(1), ...u16(24), ...u64(raw.length), ...u64(comp.length), ...u64(0)];
+  const bc = [0x50, 0x4b, 0x01, 0x02, ...u16(45), ...u16(45), ...u16(0), ...u16(8), ...u16(0), ...u16(0), ...u32(0), ...FULL, ...FULL, ...u16(dn.length), ...u16(extra.length), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...FULL, ...dn, ...extra];
+  const z64 = [0x50, 0x4b, 0x06, 0x06, ...u64(44), ...u16(45), ...u16(45), ...u32(0), ...u32(0), ...u64(1), ...u64(1), ...u64(bc.length), ...u64(dl.length)];
+  const loc = [0x50, 0x4b, 0x06, 0x07, ...u32(0), ...u64(dl.length + bc.length), ...u32(1)];
+  const big = new Blob([new Uint8Array([...dl, ...bc, ...z64, ...loc, 0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(0xffff), ...u16(0xffff), ...FULL, ...FULL, ...u16(0)])]);
+  const be = await W.zipEntries(big);
+  ok(be.length === 1 && be[0].csize === comp.length && new TextDecoder().decode(await W.zipExtract(big, be[0])) === dt, "an archive too big for an ordinary ZIP (ZIP64) opens as well");
+  const why = async (fn) => { try { await fn(); return ""; } catch (e){ return e.name + ": " + e.message; } };
+  const lock = new Uint8Array(dz.slice(0)); lock[dl.length + 8] |= 1;
+  ok(/locked with a password/.test(await why(async () => W.zipExtract(new Blob([lock]), (await W.zipEntries(new Blob([lock])))[0]))), "a locked ZIP says so");
+  ok(/too big/.test(await why(() => W.zipExtract(dzip, de, 20))), "a file that unpacks to far more than it says is stopped");
+  ok(/no end-of-central-directory/.test(await why(() => W.zipEntries(new Blob(["not a zip at all, just some text"])))) && /RangeError/.test(await why(() => W.zipEntries(new Blob([new Uint8Array(dz).slice(dl.length + 20)])))), "something that isn't a ZIP, or a cut-off one, fails cleanly");
 }
 
 section("Fixes since rc.2");
@@ -364,7 +401,7 @@ section("Fixes since rc.2");
   const s = new W.SessionEngine().init(W.makeFixture(3, 3), {});
   const first = s.current().id;
   s.assign("bin"); s.assign("t1"); s.assign("t1");
-  s.restoreFromBin(first); s.undo();
+  s.putBack(first); s.undo();
   ok(s.done() && s.assignments[first] === "bin" && s.queue.length === 3, "undoing a restore takes the person back out of the queue");
 
   const titled = W.parseInstagramJSON(JSON.stringify({ relationships_following: [{ title: "title_person", string_list_data: [{ href: "https://www.instagram.com/_u/title_person", timestamp: 1 }] }] }), "");
@@ -434,9 +471,9 @@ section("Plan: what changes on the account");
   const s = sort(four(), ["bin", "bin", "t1", "t1"]);
   W.recordApplied(s, "mutual", "unfollow"); W.recordApplied(s, "mine", "gone");
   ok(show(s) === "instagram:remove mutual", "done changes and vanished accounts drop out of the plan");
-  s.restoreFromBin("mutual"); s.assign("t1");
+  s.putBack("mutual"); s.assign("t1");
   ok(show(s) === "instagram:follow mutual", "changing your mind about someone already unfollowed offers to follow them again");
-  W.forgetApplied(s, "mutual", "unfollow");
+  W.recordUndone(s, "mutual", "follow");
   ok(show(s) === "", "an undone change leaves no trace");
   const u = sort([E("nowhere", "", [])], ["bin"]);
   ok(Object.keys(W.buildPlan(u))[0] === "" && (u.platform = "threads") && W.buildPlan(u).threads.unfollow[0].href === "https://www.threads.com/@nowhere", "people from an unlabelled list wait until you say where they are");
@@ -449,9 +486,12 @@ section("Quick sweep + what is saved");
   const s = new W.SessionEngine().init([W.makeEntry("a", { platform: "bluesky", rid: "did:plc:a", note: "bio", sources: ["following"] }), W.makeEntry("b"), W.makeEntry("c")], { layout: "swipe", tiers: W.PRESETS.quick.tiers, binName: "Let go", accounts: { bluesky: { id: "did:me", handle: "me" } }, platform: "x" });
   s.assign("bin"); s.assign("t3"); s.assign("t3");
   W.recordApplied(s, "bluesky:a", "unfollow", 5);
-  const same = (r) => r.layout === "swipe" && r.accounts.bluesky.id === "did:me" && r.platform === "x" && r.applied["bluesky:a"].unfollow === 5 && r.byId.get("bluesky:a").rid === "did:plc:a" && r.byId.get("bluesky:a").note === "bio";
-  ok(same(W.SessionEngine.restore(JSON.parse(JSON.stringify(s.serialize())))), "saving keeps the layout, the account and what was applied");
-  ok(same(W.importWinnowJSON(W.exportJSON(s))), "so does a JSON export");
+  const same = (r) => r.layout === "swipe" && r.accounts.bluesky.id === "did:me" && r.platform === "x" && r.applied["bluesky:a"].unfollow === 5 && r.byId.get("bluesky:a").note === "bio";
+  const kept = W.SessionEngine.restore(JSON.parse(JSON.stringify(s.serialize()))), filed = W.importWinnowJSON(W.exportJSON(s));
+  ok(same(kept) && kept.byId.get("bluesky:a").rid === "did:plc:a", "saving keeps the layout, the account and what was applied");
+  ok(same(filed), "so does a JSON export");
+  ok(filed.byId.get("bluesky:a").rid === "" && !W.exportJSON(s).includes("did:plc:a"), "but a file never carries the platform's own number for someone: it could be edited to point at somebody else");
+  ok(kept.undo() && kept.remaining() === 1 && kept.current().id === "c", "Undo still works after a reload");
   const rows = W.csvRows(W.exportCSV(s)), back = W.parseCSV(W.exportCSV(s));
   ok(rows[0].at(-1) === "platform" && back.entries.find(e => e.username === "a").platform === "bluesky" && W.overlapOf(back.entries.find(e => e.username === "a")) === "you follow", "CSV ends with the platform, and reads it back");
   ok(s.requeue("t3") === 2 && !s.done() && s.remaining() === 2, "a whole pile can be gone through again");
@@ -465,6 +505,150 @@ section("Lists from the connector window");
   const r = W.peopleFromConnector(msg), all = W.mergeEntries([{ entries: r.entries }]).entries;
   ok(all.length === 1 && W.overlapOf(all[0]) === "mutual" && all[0].rid === "s/2" && all[0].last === "2024-01-02" && all[0].href === "https://s/@a", "both lists merge; junk rows and script links don't get in");
   ok(W.peopleFromConnector(Object.assign({}, msg, { platform: "instagram" })) === null && W.peopleFromConnector(Object.assign({}, msg, { account: null })) === null && W.peopleFromConnector(null) === null, "anything without a known platform and account is ignored");
+}
+
+/* ---------------- found by the reviews of pull request 1 ---------------- */
+section("A session that's only halfway");
+{
+  const everyone = (s) => s.tiers.reduce((n, t) => n + s.tierMembers(t.key).length, 0) + s.tierMembers("bin").length + s.keepPool.length + s.remaining();
+  const s = new W.SessionEngine().init(W.makeFixture(5, 10), {}); s.assign("t1"); s.skip(); s.assign("bin"); s.assign("t2");
+  const r = W.importWinnowJSON(W.exportJSON(s));
+  ok(r.entries.length === 10 && r.remaining() === 7 && r.current().id === s.current().id && r.queue.at(-1) === s.queue.at(-1) && r.decisions === 3, "the JSON keeps the people you haven't got to, in the same order");
+  const two = new W.SessionEngine().init(W.makeFixture(6, 8), { twoPass: true }); for (const p of ["keep", "bin", "keep", "bin"]) two.assign(p);
+  const t = W.importWinnowJSON(W.exportJSON(two));
+  ok(t.phase === "binary" && t.twoPass && t.keepPool.join() === two.keepPool.join() && t.current().id === two.current().id, "also in the middle of a rough sweep");
+  for (const p of ["bin", "bin", "bin", "bin"]) t.assign(p);
+  ok(t.phase === "full" && t.remaining() === 2 && t.assign("t4") && t.assign("t1") && t.done(), "which then goes on to the circles as usual");
+  let lost = 0, order = 0;
+  for (let seed = 1; seed <= 60; seed++){
+    const rng = W.mulberry32(seed), x = new W.SessionEngine().init(W.makeFixture(seed, 25), { twoPass: seed % 2 === 0 }), any = (a) => a[Math.floor(rng() * a.length)];
+    for (let i = 0; i < 40; i++){
+      const sorted = Object.keys(x.assignments), act = rng();
+      if (act < 0.12) x.skip(); else if (act < 0.27) x.undo(); else if (act < 0.35 && sorted.length) x.putBack(any(sorted)); else x.assign(x.phase === "binary" ? any(["keep", "bin"]) : any(["t1", "t2", "t3", "t4", "bin"]));
+      if (everyone(x) !== 25) lost++;
+      const back = W.importWinnowJSON(W.exportJSON(x)), saved = W.SessionEngine.restore(JSON.parse(JSON.stringify(x.serialize())));
+      if (everyone(back) !== 25 || everyone(saved) !== 25) lost++;
+      for (const y of [back, saved]) if ((x.current() || {}).id !== (y.current() || {}).id || x.phase !== y.phase) order++;
+    }
+  }
+  ok(!lost && !order, "2,400 random sessions, saved and exported at every step: everyone is always somewhere, and the same card is next");
+  const one = W.exportJSON(s, "t1"), o = W.importWinnowJSON(one);
+  ok(o.entries.length === 1 && o.tierMembers("t1").length === 1 && o.tiers.length === 4 && W.csvRows(W.exportCSV(s, "bin")).length === 2 && W.csvRows(W.exportCSV(s)).length === 4, "one pile can be exported by itself");
+}
+
+section("Saving on this device");
+{
+  /* st.no = the database refuses to open, st.full = every write is aborted, as when the disk is full */
+  const idb = (st) => ({ open(){
+    const r = {};
+    setTimeout(() => {
+      if (st.no){ r.error = new Error("refused"); r.onerror(); return; }
+      r.result = { createObjectStore(){}, transaction(name, mode){
+        const tx = {}, ops = [], q = (op) => { const rq = {}; ops.push(() => { rq.result = op(); }); return rq; };
+        tx.objectStore = () => ({ get: (k) => q(() => st.data.get(k)), put: (v, k) => { const c = structuredClone(v); return q(() => { st.data.set(k, c); }); }, delete: (k) => q(() => { st.data.delete(k); }) });
+        setTimeout(() => { if (st.full && mode === "readwrite"){ tx.error = new Error("QuotaExceededError"); if (tx.onabort) tx.onabort(); } else { ops.forEach((op) => op()); tx.oncomplete(); } }, st.slow || 0);
+        return tx;
+      } };
+      r.onupgradeneeded(); r.onsuccess();
+    });
+    return r;
+  } });
+  const local = (st) => ({ getItem: (k) => { if (st.lno) throw new Error("denied"); return st.l.has(k) ? st.l.get(k) : null; }, setItem: (k, v) => { if (st.lno) throw new Error("denied"); st.l.set(k, v); }, removeItem: (k) => { if (st.lno) throw new Error("denied"); st.l.delete(k); } });
+  const fresh = (o) => { const st = Object.assign({ data: new Map(), l: new Map() }, o); return [st, W.makeStore(() => idb(st), () => local(st))]; };
+  const slowly = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r("never answered"), 2000))]);
+  {
+    const [st, x] = fresh();
+    ok(await slowly(x.set("k", { n: 1 })) === true && (await x.get("k")).n === 1 && st.l.size === 0, "saved in the database, and read back");
+    st.full = true; const second = await slowly(x.set("k", { n: 2 }));
+    ok(second === true && st.data.get("k").n === 1 && (await slowly(x.get("k"))).n === 2, "a full database falls back to the second store, and the newer copy is the one that opens");
+    st.full = false; await x.set("k", { n: 3 });
+    ok((await x.get("k")).n === 3 && st.l.size === 0, "back to one copy as soon as the database works again");
+    st.slow = 30; x.set("k", { n: 4 }); const wiped = await slowly(x.del("k"));
+    ok(wiped === true && st.data.size === 0 && st.l.size === 0 && await x.get("k") === undefined, "a wipe right after a slow save leaves nothing behind");
+  }
+  {
+    const [st, x] = fresh({ no: true });
+    ok(await slowly(x.set("k", { n: 1 })) === true && (await x.get("k")).n === 1, "no database at all: the second store does the job");
+    ok(await x.del("k") === false && st.l.size === 0, "a wipe the database didn't confirm isn't reported as done");
+    st.no = false; ok(await x.set("k", { n: 5 }) && st.data.get("k").n === 5, "a database that refused once is tried again");
+    st.lno = true; st.full = true;
+    ok(await slowly(x.set("k", { n: 6 })) === false, "and when nothing can save, it says so");
+  }
+}
+
+section("Names that could be mistaken");
+{
+  const E = (n, p, href, name) => W.makeEntry(n, { platform: p, href, displayName: name || "" }), link = (e) => W.linkFor(e.platform, e);
+  ok(link(E("fern", "x", "https://x.com/moss")) === "https://x.com/fern" && link(E("fern", "instagram", "https://evil.example/fern")) === "https://www.instagram.com/fern/", "a link in a file that leads to somebody else isn't used");
+  ok(link(E("Fern", "github", "https://github.com/fern")) === "https://github.com/fern" && link(E("fern", "bluesky", "https://bsky.app/profile/did:plc:abc")) === "https://bsky.app/profile/fern", "one that leads to the same person is");
+  ok(link(E("fern@social.example", "mastodon", "https://web.social.example/@fern")) === "https://web.social.example/@fern" && link(E("fern@social.example", "mastodon", "https://evil.example/@fern")) === "https://social.example/@fern", "Mastodon: a subdomain of their own server is fine, another server isn't");
+  ok(E("fern", "mastodon", "https://social.example/@fern").username === "fern@social.example" && E("fern", "mastodon", "https://social.example/@moss").username === "fern", "and a name without its server gets it from the link, if the link is theirs");
+  const n = E("12345", "x"), a = W.parseExport("following.js", 'window.YTD.following.part0 = [{"following":{"accountId":"12345","userLink":"https://x.com/moss"}}]').entries[0];
+  ok(W.nameOf(n) === "@12345" && link(n) === "https://x.com/12345" && W.nameOf(a) === "X account 12345" && link(a).endsWith("/intent/user?user_id=12345"), "X: a handle made of digits isn't an account number, and the other way round");
+  const odd = ["constructor", "__proto__", "toString"].map((x) => W.makeEntry(x)), s = new W.SessionEngine().init(odd, {});
+  ok(s.tierMembers("t1").length === 0 && s.current().id === "constructor" && s.assign("t1") && s.assign("bin") && s.assign("t1") && s.done(), "nobody is sorted before you've seen them, whatever they're called");
+  s.setRanking("t1", ["tostring", "constructor"], "drag");
+  const back = [W.importWinnowJSON(W.exportJSON(s)), W.SessionEngine.restore(JSON.parse(JSON.stringify(s.serialize())))];
+  ok(back.every((r) => r.tierMembers("t1").join() === "tostring,constructor" && r.tierMembers("bin").join() === "__proto__"), "and they survive saving and exporting");
+  ok(W.makeEntry("a", { platform: "constructor" }).platform === "" && W.peopleFromConnector({ platform: "toString", account: { id: "1", handle: "h" }, following: [{ username: "a" }] }) === null, "a made-up platform name is no platform");
+  const strange = ["a", "x".repeat(60), "\u05e9\u05dc\u05d5\u05dd_\u05e2\u05d5\u05dc\u05dd", "e\u0301mile", "\u0440aypal", "paypal", "\ud83e\udd9e.fan"], st = new W.SessionEngine().init(W.parsePaste(strange.join("\n")).entries, {});
+  while (!st.done()) st.assign("t1");
+  const names = st.entries.map((e) => e.username).join(), again = [W.importWinnowJSON(W.exportJSON(st)).entries, W.parseCSV(W.exportCSV(st)).entries];
+  ok(st.entries.length === 7 && st.entries[3].username === "\u00e9mile" && again.every((x) => x.map((e) => e.username).join() === names), "one letter, sixty letters, right-to-left, accents, look-alikes and emoji all survive import and export, and look-alikes stay two people");
+}
+
+section("Several people on one line");
+{
+  const read = (t) => { const r = W.parsePaste(t); return r.entries.map((e) => e.username + (e.displayName ? "=" + e.displayName : "")).join("|") + " /" + r.errors.length + (r.entries.length + r.errors.length === r.total ? "" : " MISCOUNTED"); };
+  const wrong = Object.entries({ "alice,bob": "alice|bob /0", "alice, bob; carol": "alice|bob|carol /0", "@ann @bob": "ann|bob /0", "Ann (@ann), Bob (@bob)": "ann=Ann|bob=Bob /0", "x.com/ann, x.com/bob": "ann|bob /0",
+    "Garcia, Max": " /1", "Garcia,Max": " /1", "ann bob": " /1", "@ann, Ann Lee": "ann=Ann Lee /0", "alice,": "alice /0", "alice, alice": "alice /1",
+    "90.skid": "90.skid /0", "1. ann": "ann /0", "2) bob": "bob /0", "3)carol": "carol /0", "12345": "12345 /0", "https://www.instagram.com/p/abc": " /1" }).filter(([t, want]) => read(t) !== want).map(([t]) => t + " → " + read(t));
+  ok(!wrong.length, "lists, tags, links and surnames are told apart, and what isn't clear is reported" + (wrong.length ? " — " + wrong.join("; ") : ""));
+  const doc = W.docxTextFromXml('<w:p><w:r><w:t>@fern</w:t><w:br/><w:t>@moss</w:t></w:r></w:p><w:p><w:r><w:t>@wren</w:t><w:tab/><w:t>Wren Ash</w:t></w:r></w:p><w:p><w:r><w:t>&amp;lt;b&amp;gt; (@tag)</w:t></w:r></w:p>');
+  ok(doc === "@fern\n@moss\n@wren\tWren Ash\n&lt;b&gt; (@tag)", "Word: a line break starts a new person, a tab doesn't, and codes are decoded once");
+}
+
+section("Orders, undo and pace");
+{
+  const s = new W.SessionEngine().init(["a", "b", "c", "d"].map((x) => W.makeEntry(x)), {}); while (!s.done()) s.assign("t1");
+  s.setRanking("t1", ["c", "a", "b", "d"], "drag"); s.putBack("c"); s.assign("t2");
+  const rows = W.csvRows(W.exportCSV(s)).slice(1).map((r) => r[0] + r[3][0] + r[4]).join();
+  ok(s.rankOf("t1", "a") === 1 && s.rankOf("t1", "c") === null && s.rankedIds("t1").length === 3 && rows === "aI1,bI2,dI3,cC", "someone who moved to another circle leaves no gap in the order");
+  s.undo(); s.undo(); ok(s.assignments.c === "t1" && s.rankOf("t1", "c") === 1, "taking them out can be undone, back to their old place");
+  s.duels.t1 = { ids: ["a", "b", "c", "d"], placed: 2, lo: 0, hi: 1 }; s.clearRanking("t1"); s.undo();
+  ok(s.rankedIds("t1").length === 4 && s.duelsLeft("t1").placed === 2, "clearing an order can be undone, along with the duels in progress");
+  const j = W.importWinnowJSON(W.exportJSON(s)).duelsLeft("t1");
+  ok(j.placed === 2 && j.lo === 0 && j.hi === 1 && j.ids.join() === "a,b,c,d", "duels in progress are in the JSON");
+  s.putBack("a"); s.assign("bin");
+  const left = s.duelsLeft("t1");
+  ok(left === null || (left.placed < 2 ? false : left.ids.length === 3), "and adapt when someone has left the circle");
+
+  const F = "followers", G = "following", P = (id, src) => W.makeEntry(id, { platform: "bluesky", sources: src }), p = new W.SessionEngine().init([P("mine", [G]), P("fan", [F]), P("odd", [])], {});
+  const now = (id) => W.relationOf(p, p.byId.get("bluesky:" + id)).iFollow, clean = (id) => !p.applied["bluesky:" + id];
+  W.recordApplied(p, "bluesky:mine", "unfollow"); W.recordUndone(p, "bluesky:mine", "follow");
+  W.recordApplied(p, "bluesky:fan", "follow"); W.recordUndone(p, "bluesky:fan", "unfollow");
+  ok(now("mine") && clean("mine") && !now("fan") && clean("fan"), "undoing a run puts things back as the list had them");
+  W.recordApplied(p, "bluesky:mine", "unfollow"); W.recordApplied(p, "bluesky:mine", "follow"); W.recordUndone(p, "bluesky:mine", "unfollow");
+  ok(!now("mine") && p.applied["bluesky:mine"].unfollow > 0, "and undoing the second of two runs goes back to after the first");
+
+  const real = Date.now; let t = 1.7e12;
+  try {
+    Date.now = () => t; const x = new W.SessionEngine().init(W.makeFixture(4, 40), {});
+    for (let i = 0; i < 11; i++){ x.assign("t1"); t += 2000; }
+    t += 10 * 3600e3; for (let i = 0; i < 11; i++){ x.assign("t1"); t += 2000; }
+    ok(Math.round(x.stats().perMin) === 30 && x.stats().projectedMin < 1, "a night's sleep between two swipes doesn't count as slow swiping (" + x.stats().perMin.toFixed(1) + " a minute)");
+  } finally { Date.now = real; }
+}
+
+section("Service worker");
+{
+  const src = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8"), on = {}, gone = [], names = ["winnow-v" + W.WINNOW_VERSION + " /Winnow/", "winnow-v1.0.0-rc.2", "winnow-v1.0.9 /Winnow/", "winnow-v1.0.9 /other/", "notes-v1"];
+  new Function("self", "caches", src)({ addEventListener: (k, fn) => { on[k] = fn; }, registration: { scope: "https://me.example/Winnow/" }, location: { origin: "https://me.example" }, clients: { claim(){} } },
+    { keys: async () => names, delete: async (k) => { gone.push(k); } });
+  let done; on.activate({ waitUntil: (p) => { done = p; } }); await done;
+  ok(gone.join() === "winnow-v1.0.0-rc.2,winnow-v1.0.9 /Winnow/", "an update clears out this copy's old files, and nothing that belongs to another page");
+  const files = JSON.parse(/const ASSETS = (\[[^\]]*\])/.exec(src)[1]);
+  ok(files.length > 4 && files.every((x) => fs.existsSync(path.join(__dirname, "..", x))), "every file it promises to keep is really there (one missing file stops the whole install)");
 }
 
 /* ---------------- Maxfolio ---------------- */

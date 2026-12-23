@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-B3jepzfV9M/eKa5O0G2bq6Xll6WaY1uvP7yCI8ySP26BOzJ0QiihB4Cr3afD6n2Y'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-+jFnYHTTiY6dYljVSH9L7Vk6oCW9ZXWKunTHd1FsW6m1Axz/tYgZiRQZh6Df0lFs'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Winnow connector</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -187,6 +187,18 @@ function bskyClient(loc, meta){
   }
   return null;
 }
+/* a permission can name one action, several, or none (which means all). Winnow needs both: create to follow, delete to unfollow */
+function bskyAllows(scope){
+  const all = String(scope || "").split(" "), can = new Set();
+  if (!all.includes("atproto")) return false;
+  if (all.includes("transition:generic")) return true;
+  for (const s of all){
+    const m = /^repo(?::([^?]*))?(?:\?(.*))?$/.exec(s); if (!m) continue;
+    const q = new URLSearchParams(m[2] || ""), on = (m[1] ? [m[1]] : []).concat(q.getAll("collection")), acts = q.getAll("action");
+    if (on.some((c) => c === "*" || c === BSKY_FOLLOW)) for (const a of acts.length ? acts : ["create", "delete"]) can.add(a);
+  }
+  return can.has("create") && can.has("delete");
+}
 function makeBluesky(net, env){
   const A = { platform: "bluesky", acct: null, hosts: [], signedIn: false, pace: { unfollow: 350, follow: 1000 } };
   let pds = "", as = null, auth = null, pending = null, records = null;
@@ -238,8 +250,7 @@ function makeBluesky(net, env){
     if (!res.ok || !d || !d.access_token) throw new ApiError(errorText(res, d, new URL(as.issuer).host));
     auth = { kind: "dpop", token: d.access_token, refresh: d.refresh_token || "", key: p.key };
     if (d.sub !== A.acct.id){ await A.signOut(); throw new ApiError("You signed in to a different account than @" + A.acct.handle + ". Nothing was changed."); }
-    const sc = String(d.scope || "").split(" ");
-    if (!sc.includes("atproto") || !sc.some((s) => s.startsWith("repo:" + BSKY_FOLLOW) || s === "transition:generic")){ await A.signOut(); throw new ApiError("Bluesky didn't give permission to change who you follow."); }
+    if (!bskyAllows(d.scope)){ await A.signOut(); throw new ApiError("Bluesky didn't give permission to change who you follow."); }
     A.signedIn = true;
   };
   /* fallback: an app password, which can be deleted afterwards */
@@ -274,8 +285,8 @@ function makeBluesky(net, env){
       throw new ApiError(errorText(res, d, new URL(pds).host), { status: res.status });
     }
   };
-  const didOf = async (it) => /^did:/.test(it.rid || "") ? it.rid
-    : (it.rid = (await getJson(net, BSKY_READ + "/xrpc/com.atproto.identity.resolveHandle?handle=" + encodeURIComponent(bskyHandle(it.username)), null, "This account no longer exists.")).did);
+  const didOf = async (it) => [it.rid, it.username].find((x) => /^did:/.test(x || ""))
+    || (it.rid = (await getJson(net, BSKY_READ + "/xrpc/com.atproto.identity.resolveHandle?handle=" + encodeURIComponent(bskyHandle(it.username)), null, "Bluesky can't find this handle. The account may have been deleted or renamed.")).did);
   /* Following someone is a record in your own repository. Find the records first: some people have two. */
   A.prepare = async (items, ctl) => {
     records = new Map(); const base = pds + "/xrpc/com.atproto.repo.listRecords?limit=100&collection=" + BSKY_FOLLOW + "&repo=" + encodeURIComponent(A.acct.id);
@@ -322,7 +333,7 @@ function mastoHandle(input){
 }
 function makeMastodon(net, env){
   const A = { platform: "mastodon", acct: null, hosts: [], signedIn: false, pace: { unfollow: 1100, follow: 1100, remove: 1100 } };
-  let base = "", server = "", id = "", app = null, token = "", pending = null;
+  let base = "", server = "", id = "", app = null, token = "", pending = null, now = new Set();
   const authed = () => token ? { headers: { Authorization: "Bearer " + token } } : {};
   const person = (a) => ({ rid: server + "/" + a.id, username: a.acct.includes("@") ? a.acct : a.acct + "@" + server, name: clean(a.display_name, 80), bio: htmlToText(a.note), last: /^\d{4}-\d\d-\d\d/.test(a.last_status_at || "") ? a.last_status_at.slice(0, 10) : "", href: a.url });
   const setAcct = (a) => { id = String(a.id); A.acct = { platform: "mastodon", id: server + "/" + id, handle: a.username + "@" + server, following: a.following_count || 0, followers: a.followers_count || 0 }; };
@@ -358,17 +369,24 @@ function makeMastodon(net, env){
     if (String(me.id) !== id){ await A.signOut(); throw new ApiError("You signed in as @" + clean(me.username, 60) + ", not @" + A.acct.handle + ". Nothing was changed."); }
     setAcct(me); A.signedIn = true;
   };
-  A.prepare = async () => {};
+  /* who you follow at this moment, so a change that was already made isn't counted, or undone, as one of Winnow's */
+  A.prepare = async (items, ctl) => { now = new Set(items.some((i) => i.kind !== "remove") ? (await A.list("following", ctl)).map((p) => p.rid) : []); };
   A.act = async (it) => {
     const own = String(it.rid || "").startsWith(server + "/");
     const who = own ? it.rid.slice(server.length + 1) : (await getJson(net, base + "/api/v1/accounts/lookup?acct=" + encodeURIComponent(it.username.replace(/^@/, "")), authed(), "This account no longer exists.")).id;
-    const verb = { unfollow: "unfollow", follow: "follow", remove: "remove_from_followers" }[it.kind];
+    const key = server + "/" + who, had = now.has(key), verb = { unfollow: "unfollow", follow: "follow", remove: "remove_from_followers" }[it.kind];
+    if (it.kind === "follow" && had) return { status: "already" };
     const res = await send(net, base + "/api/v1/accounts/" + encodeURIComponent(who) + "/" + verb, Object.assign({ method: "POST" }, authed())), d = await readJson(res);
     if (res.status === 401){ token = ""; A.signedIn = false; throw new ApiError("The sign-in ran out.", { signin: true }); }
     if (res.status === 404) return it.kind === "remove" && !/record/i.test((d && d.error) || "") ? { status: "failed", why: "This server is too old to remove followers." } : { status: "gone", why: "This account no longer exists." };
     if (!res.ok || !d) throw new ApiError(errorText(res, d, server), { status: res.status });
-    if (it.kind === "follow") return d.following ? { status: "done" } : d.requested ? { status: "done", why: "waiting for them to approve" } : { status: "failed", why: "The server didn't follow them." };
-    return (it.kind === "unfollow" ? d.following : d.followed_by) ? { status: "failed", why: "The server says nothing changed." } : { status: "done" };
+    if (it.kind === "follow"){
+      if (!d.following && !d.requested) return { status: "failed", why: "The server didn't follow them." };
+      now.add(key); return d.following ? { status: "done" } : { status: "done", why: "waiting for them to approve" };
+    }
+    if (it.kind === "unfollow" ? d.following : d.followed_by) return { status: "failed", why: "The server says nothing changed." };
+    if (it.kind === "unfollow"){ now.delete(key); if (!had) return { status: "already" }; }      // still sent: it also takes back a request they haven't answered
+    return { status: "done" };
   };
   const revokeForm = () => form({ client_id: app.client_id, client_secret: app.client_secret, token });
   A.signOut = async () => {
@@ -435,10 +453,10 @@ function makeGitHub(net){
   };
   return A;
 }
-const ADAPTERS = { bluesky: makeBluesky, mastodon: makeMastodon, github: makeGitHub };
+const ADAPTERS = { __proto__: null, bluesky: makeBluesky, mastodon: makeMastodon, github: makeGitHub };
 
 /* ---------- the plan Winnow hands over: check every field before trusting it ---------- */
-const CAN = { bluesky: ["unfollow", "follow"], mastodon: ["unfollow", "remove", "follow"], github: ["unfollow", "follow"] };
+const CAN = { __proto__: null, bluesky: ["unfollow", "follow"], mastodon: ["unfollow", "remove", "follow"], github: ["unfollow", "follow"] };
 function checkPlan(d){
   if (!d || !CAN[d.platform] || !Array.isArray(d.items)) return null;
   const seen = new Set(), items = [];
@@ -447,7 +465,7 @@ function checkPlan(d){
     seen.add(x.key); items.push({ key: x.key.slice(0, 400), kind: x.kind, username: clean(x.username, 260), rid: typeof x.rid === "string" ? x.rid.slice(0, 300) : "", name: clean(x.name, 80) });
   }
   const a = d.account && typeof d.account === "object" ? { id: String(d.account.id || ""), handle: clean(d.account.handle, 260) } : null;
-  return items.length ? { platform: d.platform, items, account: a && a.id ? a : null } : null;
+  return items.length ? { platform: d.platform, session: typeof d.session === "number" ? d.session : 0, items, account: a && a.id ? a : null } : null;      // session goes back with every result, so Winnow knows which list it's about
 }
 /* a removed follower can't be put back from here, so only follows and unfollows have an opposite */
 function undoItems(results){ return results.filter((r) => r.status === "done" && r.item.kind !== "remove").map((r) => Object.assign({}, r.item, { kind: r.item.kind === "unfollow" ? "follow" : "unfollow", undo: true })).reverse(); }
@@ -491,6 +509,7 @@ function el(tag, attrs, ...kids){
 const h1 = (t) => el("h1", { tabindex: "-1" }, t), p = (t, c) => el("p", c ? { class: c } : null, t);
 const btn = (t, fn, c) => el("button", { onclick: fn, class: c, type: "button" }, t);
 const plural = (n, one, many) => n.toLocaleString() + " " + (n === 1 ? one : many || one + "s");
+const paused = (ms) => "The server asked for a pause. Carrying on at " + new Date(Date.now() + ms).toLocaleTimeString() + ".";
 const VERB = { unfollow: ["Unfollow", "unfollowed"], remove: ["Remove follower", "removed as followers"], follow: ["Follow", "followed"] };
 function view(...kids){ const v = $("#view"); v.replaceChildren(...kids.flat().filter(Boolean)); const h = v.querySelector("h1"); if (h) h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 function foot(){
@@ -635,7 +654,8 @@ function wrongAccount(){ return plan.account && plan.account.id !== api.acct.id;
 async function review(){
   if (wrongAccount()) return view(h1("This is a different account"), p("These changes were made for @" + plan.account.handle + ", but you're signed in as @" + api.acct.handle + ". Nothing was changed."), leaveRow());
   busy = true; view(h1("Checking your account…"), el("p", { id: "n", class: "muted" }, ""));
-  try { await api.prepare(plan.items, { onCount: (n) => { const x = $("#n"); if (x) x.textContent = "Read " + plural(n, "follow"); }, onWait(){} }); } catch (e){ busy = false; return view(h1("Couldn't check your account"), p(e.message, "bad"), el("div", { class: "row" }, btn("Try again", review, "main")), leaveRow()); }
+  const tell = (t) => { const x = $("#n"); if (x) x.textContent = t; };
+  try { await api.prepare(plan.items, { onCount: (n) => tell("Read " + plural(n, "follow")), onWait: (ms) => tell(paused(ms)) }); } catch (e){ busy = false; return view(h1("Couldn't check your account"), p(e.message, "bad"), el("div", { class: "row" }, btn("Try again", review, "main")), leaveRow()); }
   busy = false; showReview();
 }
 function counts(items){ const c = { unfollow: 0, remove: 0, follow: 0 }; for (const i of items) c[i.kind]++; return c; }
@@ -653,15 +673,16 @@ function showReview(){
     el("div", { class: "row" }, go, btn("Cancel", () => { plan = null; view(h1("Cancelled"), p("Nothing was changed."), leaveRow()); })));
 }
 async function execute(items, undoing){
+  const session = plan ? plan.session : 0;
   const bar = el("div"), meter = el("div", { class: "meter", role: "progressbar", "aria-label": "Progress", "aria-valuemin": 0, "aria-valuemax": items.length, "aria-valuenow": 0 }, bar), n = p("Starting"), note = el("p", { class: "muted", role: "status" });
   const log = el("ul", { class: "list", id: "log", tabindex: "0", "aria-label": "Done so far" }), stop = btn("Stop", () => { r.stop(); stop.disabled = true; note.textContent = "Stopping after this one…"; });
   const r = new Runner(items, api, {
     onResult: (x) => {
       bar.style.width = (100 * r.i / r.items.length) + "%"; meter.setAttribute("aria-valuenow", r.i); n.textContent = r.i + " of " + r.items.length; if (!r.stopped) note.textContent = "";
       log.prepend(el("li", null, el("span", null, "@" + x.item.username), el("span", null, LABEL[x.status](x))));
-      say({ type: undoing ? "undone" : "result", key: x.item.key, kind: x.item.kind, status: x.status, why: x.why });
+      say({ type: undoing ? "undone" : "result", session, key: x.item.key, kind: x.item.kind, status: x.status, why: x.why });
     },
-    onWait: (ms) => { note.textContent = "The server asked for a pause. Carrying on at " + new Date(Date.now() + ms).toLocaleTimeString() + "."; }
+    onWait: (ms) => { note.textContent = paused(ms); }
   });
   run = r;
   const go = async () => {

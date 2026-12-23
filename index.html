@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-kOQ+uqEEXPWLHweijuoZTCo/dE38B6/YCMZvKU6ePquJr0vFBfIOlrcUTWfuREsD'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-pjZL1oXzNz0tkHl4RgcwW+blxOV5TuaNDMBTl4mZ+sjA9RStwFaRuLZgUisqwteI'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Winnow with Maxfolio</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -34,6 +34,7 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible,select:focus-v
 h1{font-size:22px;line-height:1.25;margin:.2em 0;color:var(--brand)}
 #appname,#mxhead{font-size:28px}
 h2{font-size:20px;margin:0 0 .4em;color:var(--accent)}
+h2.plain{display:inline;font-size:17px;color:inherit}
 h3{font-size:16px;margin:1em 0 .3em;color:var(--brand)}
 p{margin:.5em 0} .muted{color:var(--muted);font-size:14px} .small{font-size:13px}
 .screen{display:none} .screen.active{display:block}
@@ -246,6 +247,7 @@ a{color:var(--accent)}
     </div>
   </div>
   <div class="statbar" id="resstats"></div>
+  <p class="muted small" id="leftnote" style="margin:0"></p>
   <div id="applybox"></div>
   <div id="rankintro" class="panel" style="border-left:6px solid var(--rust)"></div>
   <div id="tierlists"></div>
@@ -253,7 +255,7 @@ a{color:var(--accent)}
   <div class="panel">
     <div class="spread">
       <div>
-        <b>Session</b>
+        <h2 class="plain">Session</h2>
         <p class="muted small" id="savestate" style="margin:2px 0"></p>
       </div>
       <div class="row">
@@ -364,51 +366,71 @@ function safeHref(h){ h = String(h || "").trim(); return /^https?:\/\/[^\s"'<>]+
 /* how: "connect" = connect.html makes the change for you; "guided" = only you can press the button there, so
         Winnow opens each profile and keeps count.
    steps = what to press. byName = shown by name instead of handle. own = the change is made there, not on their profile.
-   pair = one link between two people, so ending it ends both sides. */
-const PLATFORMS = {
+   pair = one link between two people, so ending it ends both sides.
+   not = first words of links that aren't somebody. at = profile links always start with @.
+   No prototype, so a file that says "constructor" names an unknown platform and nothing else. */
+const PLATFORMS = { __proto__: null,
   bluesky:   { label: "Bluesky", how: "connect", can: ["unfollow", "follow"], hosts: ["bsky.app"], under: ["profile"], url: "https://bsky.app/profile/U" },
   mastodon:  { label: "Mastodon", how: "connect", can: ["unfollow", "remove", "follow"] },
-  github:    { label: "GitHub", how: "connect", can: ["unfollow", "follow"], hosts: ["github.com"], url: "https://github.com/U" },
-  instagram: { label: "Instagram", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["instagram.com"], url: "https://www.instagram.com/U/", own: "https://www.instagram.com/",
+  github:    { label: "GitHub", how: "connect", can: ["unfollow", "follow"], hosts: ["github.com"], not: ["settings", "orgs", "topics", "marketplace", "sponsors", "search", "explore", "notifications", "login"], url: "https://github.com/U" },
+  instagram: { label: "Instagram", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["instagram.com"], not: ["p", "reel", "reels", "tv", "stories", "explore", "accounts", "direct"], url: "https://www.instagram.com/U/", own: "https://www.instagram.com/",
     steps: { unfollow: "Press Following, then Unfollow.", remove: "On your own profile, open Followers, paste the name into the search, and press Remove. Instagram's help page describes this for private accounts." } },
-  threads:   { label: "Threads", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["threads.com", "threads.net"], url: "https://www.threads.com/@U",
+  threads:   { label: "Threads", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["threads.com", "threads.net"], at: true, url: "https://www.threads.com/@U",
     steps: { remove: "Press ⋯ at the top right, then Remove follower." } },
-  tiktok:    { label: "TikTok", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["tiktok.com"], url: "https://www.tiktok.com/@U",
+  tiktok:    { label: "TikTok", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["tiktok.com"], at: true, url: "https://www.tiktok.com/@U",
     steps: { remove: "Use the phone app: on their profile, press Share at the top, then Remove this follower." } },
-  x:         { label: "X", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["x.com", "twitter.com"], url: "https://x.com/U",
+  x:         { label: "X", how: "guided", can: ["unfollow", "remove", "follow"], hosts: ["x.com", "twitter.com"], not: ["i", "home", "search", "intent", "hashtag", "explore", "settings", "messages", "notifications", "compose"], url: "https://x.com/U",
     steps: { remove: "On the website, press ⋯, then Remove this follower." } },
   linkedin:  { label: "LinkedIn", how: "guided", can: ["unfollow"], pair: true, byName: true, hosts: ["linkedin.com"], under: ["in"], url: "https://www.linkedin.com/in/U/",
     verbs: { unfollow: "Remove connection" }, steps: { unfollow: "Press More, then Remove connection. They aren't told, but recommendations and endorsements between you go too, and don't come back." } },
   youtube:   { label: "YouTube", how: "guided", can: ["unfollow"], byName: true, hosts: ["youtube.com"], under: ["channel", "c", "user"], url: "https://www.youtube.com/@U",
     verbs: { unfollow: "Unsubscribe" }, steps: { unfollow: "Press Subscribed, then Unsubscribe." } },
-  facebook:  { label: "Facebook", how: "guided", can: ["unfollow", "follow"], pair: true, byName: true, hosts: ["facebook.com"], url: "https://www.facebook.com/U",
+  facebook:  { label: "Facebook", how: "guided", can: ["unfollow", "follow"], pair: true, byName: true, hosts: ["facebook.com"], not: ["profile.php", "people", "groups", "events", "photo", "photo.php", "story.php", "permalink.php", "watch", "reel", "share", "sharer", "pages", "marketplace", "search", "hashtag"], url: "https://www.facebook.com/U",
     verbs: { unfollow: "Unfollow or unfriend" }, steps: { unfollow: "Use the Friends or Following button on their profile." } },
   reddit:    { label: "Reddit", how: "guided", can: ["unfollow", "follow"], hosts: ["reddit.com"], under: ["user", "u"], url: "https://www.reddit.com/user/U" },
-  twitch:    { label: "Twitch", how: "guided", can: ["unfollow", "follow"], hosts: ["twitch.tv"], url: "https://www.twitch.tv/U" }
+  twitch:    { label: "Twitch", how: "guided", can: ["unfollow", "follow"], hosts: ["twitch.tv"], not: ["directory", "videos", "p", "settings", "search"], url: "https://www.twitch.tv/U" }
 };
 const KINDS = ["unfollow", "remove", "follow"];
 function verbOf(p, kind){ return ((PLATFORMS[p] || {}).verbs || {})[kind] || { unfollow: "Unfollow", remove: "Remove follower", follow: "Follow back" }[kind]; }
 function stepsFor(p, kind){ return ((PLATFORMS[p] || {}).steps || {})[kind] || { unfollow: "Press Following to unfollow.", remove: "Look for Remove follower on their profile.", follow: "Press Follow." }[kind]; }
+const fbSearch = (name) => "https://www.facebook.com/search/people/?q=" + encodeURIComponent(name);
 function profileUrl(p, u){
   if (p === "mastodon"){ const m = /^([^@\s]+)@([^@\s\/]+)$/.exec(u); return m ? "https://" + m[2] + "/@" + m[1] : ""; }
+  if (p === "youtube" && /^UC[\w-]{22}$/.test(u)) return "https://www.youtube.com/channel/" + u;       // YouTube's file gives channel numbers
   return PLATFORMS[p] ? PLATFORMS[p].url.replace("U", () => encodeURIComponent(u)) : "";
+}
+function toUrl(link){ try { return new URL(/^https?:\/\//i.test(link) ? link : "https://" + link); } catch (e){ return null; } }
+const hostOf = (u) => u.hostname.replace(/^(www|m|mobile|old)\./, "");
+/* the platform a link belongs to, or "" */
+function siteOf(link){
+  const u = toUrl(link), host = u ? hostOf(u) : "";
+  return Object.keys(PLATFORMS).find((k) => (PLATFORMS[k].hosts || []).includes(host) || (k === "linkedin" && host.endsWith(".linkedin.com"))) || "";
 }
 /* a pasted profile link → which platform, and who */
 function profileFromUrl(link){
-  let u; try { u = new URL(/^https?:\/\//i.test(link) ? link : "https://" + link); } catch (e){ return null; }
-  const host = u.hostname.replace(/^(www|m|mobile|old)\./, ""), seg = u.pathname.split("/").filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch (e){ return s; } });
-  const first = seg[0] || "", tagged = /^@[^@\s]+$/.test(first) ? first.slice(1) : "";
-  const p = Object.keys(PLATFORMS).find((k) => (PLATFORMS[k].hosts || []).includes(host) || (k === "linkedin" && host.endsWith(".linkedin.com")));
-  if (!p) return tagged ? { platform: "mastodon", username: tagged + "@" + host } : null;
-  const under = PLATFORMS[p].under, name = tagged || (!under ? first : under.includes(first) ? seg[1] || "" : "");
+  const u = toUrl(link); if (!u) return null;
+  const seg = u.pathname.split("/").filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch (e){ return s; } }), q = (k) => u.searchParams.get(k) || "";
+  const first = seg[0] || "", tagged = /^@[^@\s]+$/.test(first) ? first.slice(1) : "", p = siteOf(link);
+  if (!p) return tagged ? { platform: "mastodon", username: tagged + "@" + hostOf(u) } : null;
+  const { under, not, at } = PLATFORMS[p];
+  const name = tagged || (p === "facebook" && first === "profile.php" ? q("id") : p === "facebook" && first === "people" ? seg[2] || "" : p === "x" && first === "intent" ? q("user_id") || q("screen_name")
+    : at || (not || []).includes(first.toLowerCase()) ? "" : !under ? first : under.includes(first) ? seg[1] || "" : "");
   return name && !/\s/.test(name) ? { platform: p, username: name } : null;
+}
+/* the page to open for someone. A file can say anything, so its own link only counts when it leads to that very person. */
+function linkFor(p, e){
+  if (!PLATFORMS[p]) return e.href;
+  const at = e.href ? profileFromUrl(e.href) : null, name = e.username.replace(/^@/, ""), want = name.toLowerCase(), [user, home] = want.split("@"), got = at && at.platform === p ? at.username.toLowerCase() : "";
+  if (got && (got === want || (p === "mastodon" && got.startsWith(user + "@") && got.endsWith("." + home)))) return e.href;      // a Mastodon server can live at a subdomain of the address in its handles
+  return p === "facebook" && e.displayName === e.username ? fbSearch(name) : profileUrl(p, name);      // Facebook's file gives names, not addresses
 }
 
 /* ---------- entry model ---------- */
 /* a bare id is Instagram or "nobody said". Every other id starts with its platform, so two people who share a handle stay two. */
 function makeEntry(username, opts){
   opts = opts || {};
-  const uname = String(username || "").trim().normalize("NFC"), p = PLATFORMS[opts.platform] ? opts.platform : "";
+  const p = PLATFORMS[opts.platform] ? opts.platform : ""; let uname = String(username || "").trim().normalize("NFC");
+  if (p === "mastodon" && uname && !uname.includes("@")){ const at = profileFromUrl(String(opts.href || "")); if (at && at.platform === p && at.username.toLowerCase().startsWith(uname.toLowerCase() + "@")) uname = at.username; }      // there the server is part of the name
   return { id: opts.id || (p && p !== "instagram" ? p + ":" : "") + uname.toLowerCase(), username: uname, displayName: opts.displayName || "",
            href: safeHref(opts.href), ts: opts.ts || null, sources: opts.sources ? opts.sources.slice() : [],
            platform: p, rid: opts.rid || "", note: opts.note || "", last: opts.last || "" };   // rid = the platform's own id; last = last posted
@@ -417,7 +439,7 @@ function makeEntry(username, opts){
 function wrapPoints(name){ return String(name).match(/[^._@-]*[._@-]?/g).filter(Boolean); }
 /* how to write someone down: some platforms go by name, and X's archive only gives a number */
 function nameOf(e){
-  if (e.platform === "x" && /^\d+$/.test(e.username)) return "X account " + e.username;
+  if (e.platform === "x" && /^\d+$/.test(e.username) && e.href.endsWith("?user_id=" + e.username)) return "X account " + e.username;
   return (PLATFORMS[e.platform] || {}).byName && e.displayName ? e.displayName : "@" + e.username.replace(/^@/, "");
 }
 /* say which platform a list with no platform came from */
@@ -447,33 +469,42 @@ function overlapOf(e){
 }
 
 /* ---------- paste parser (FR-2) ---------- */
+const LINK = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+\/\S+$/i;
+/* spaces, commas and semicolons off both ends, one at a time: a pattern for it would freeze the page on a line of 100,000 commas */
+function trimList(s){ let a = 0, b = s.length; while (a < b && /[\s,;]/.test(s[a])) a++; while (b > a && /[\s,;]/.test(s[b - 1])) b--; return s.slice(a, b); }
+/* One line can hold several people: "ann, bob", "@ann @bob", two links, "Ann (@ann), Bob (@bob)".
+   "Garcia, Max" is one person, so plain words only split when they can't be a surname and a first name. */
+function splitPeople(line){
+  const out = [], tag = /\(@[^\s()]+\)/g; let from = 0;
+  while (tag.exec(line)){ out.push(line.slice(from, tag.lastIndex)); from = tag.lastIndex; }
+  if (out.length) return out.length > 1 && trimList(line.slice(from)) ? out.concat(line.slice(from)) : out.length > 1 ? out : [line];
+  const sure = (x) => /^@\S+$/.test(x) || LINK.test(x), name = (x) => /^\p{Lu}[\p{Ll}'’-]+$/u.test(x);
+  const parts = line.split(/[,;]/).map(trimList).filter(Boolean), words = line.split(/\s+/);
+  for (const list of [parts, words]) if (list.length > 1 && list.every(sure)) return list;
+  return parts.length > 1 && parts.every((x) => /^\S+$/.test(x) && !sure(x)) && !(parts.length === 2 && parts.some(name)) ? parts : [line];
+}
 function parsePaste(text){
-  const entries = []; const errors = []; const seen = new Set();
-  const lines = String(text || "").split(/\r\n|\r|\n/);
-  let nonEmpty = 0;
-  for (let i = 0; i < lines.length; i++){
-    let raw = lines[i]; let s = raw.trim();
-    if (!s) continue; nonEmpty++;
-    s = s.slice(0, 1000).replace(/^[-•·*\u2022]+\s*/, "").replace(/^\d+[.)]\s*/, "").replace(/[,;]+$/, "").trim();      // cut first: thousands of commas would freeze the page
-    // "Display Name (@handle)" pattern
-    const paren = s.match(/\(@([^\s()]+)\)/);
-    let uname = "", dname = "", link = null;
-    if (/^(https?:\/\/)?[\w-]+(\.[\w-]+)+\/\S+$/i.test(s) && (link = profileFromUrl(s))) uname = link.username;
-    else if (paren){ uname = paren[1]; dname = s.slice(0, paren.index).trim(); }
-    else {
-      const toks = s.split(/\s+/);
-      if (toks.length === 1){ uname = toks[0].replace(/^@/, ""); }
-      else if (s.startsWith("@")){ uname = toks[0].replace(/^@/, ""); dname = toks.slice(1).join(" "); }
-      else { errors.push({ line: i + 1, reason: "several words, no @handle — can't tell which is the username", raw }); continue; }
+  const entries = [], errors = [], seen = new Set(), lines = String(text || "").split(/\r\n|\r|\n/); let total = 0;
+  lines.forEach((line, i) => {
+    if (!line.trim()) return;
+    for (const raw of splitPeople(line.trim().replace(/^[-•·*\u2022]+\s*/, "").replace(/^\d+(\)\s*|\.\s+)/, ""))){
+      const s = trimList(raw), bad = (reason) => { errors.push({ line: i + 1, reason, raw }); }; total++;
+      if (s.length > 1000){ bad("too long to be one person"); continue; }
+      const paren = s.match(/\(@([^\s()]+)\)/), isLink = LINK.test(s), link = isLink ? profileFromUrl(s) : null, toks = s.split(/[\s,;]+/);
+      let uname = "", dname = "";
+      if (link) uname = link.username;
+      else if (isLink && siteOf(s)){ bad("that link isn't somebody's profile"); continue; }
+      else if (paren){ uname = paren[1]; dname = trimList(s.slice(0, paren.index)); }          // "Display Name (@handle)"
+      else if (toks.length === 1 || isLink) uname = s.replace(/^@/, "");
+      else if (s.startsWith("@")){ uname = toks[0].slice(1); dname = toks.slice(1).join(" "); }
+      else { bad("several words, no @handle — can't tell which is the username"); continue; }
+      if (!uname){ bad("no usable handle"); continue; }
+      const e = makeEntry(uname, { displayName: dname, platform: link ? link.platform : "", href: isLink ? (/^http/i.test(s) ? s : "https://" + s) : "" });
+      if (seen.has(e.id)){ bad("duplicate (kept first)"); continue; }
+      seen.add(e.id); entries.push(e);
     }
-    if (!uname){ errors.push({ line: i + 1, reason: "no usable handle", raw }); continue; }
-    if (/\s/.test(uname)){ errors.push({ line: i + 1, reason: "handle contains spaces", raw }); continue; }
-    const e = makeEntry(uname, { displayName: dname, platform: link ? link.platform : "", href: link ? (/^http/i.test(s) ? s : "https://" + s) : "" });
-    if (seen.has(e.id)){ errors.push({ line: i + 1, reason: "duplicate (kept first)", raw }); continue; }
-    seen.add(e.id);
-    entries.push(e);
-  }
-  return { entries, errors, total: nonEmpty };
+  });
+  return { entries, errors, total };        // everyone on the lines is either in entries or in errors
 }
 
 /* ---------- CSV parser (FR-2) — hand-rolled, RFC-4180-ish ---------- */
@@ -570,7 +601,7 @@ function parseInstagramJSON(text, roleHint){
         const uname = String((sld && sld.value) || title || handleFromHref(sld && sld.href) || "").trim();
         if (!uname){ errors.push({ line: total, reason: "entry with empty value" }); continue; }
         const key = uname.toLowerCase();
-        if (seen.has(key)) continue;
+        if (seen.has(key)){ errors.push({ line: total, reason: "duplicate (kept first)" }); continue; }
         seen.add(key);
         entries.push(makeEntry(uname, { platform: "instagram", href: sld.href || "", ts: sld.timestamp || null,
           displayName: title !== uname ? title : "" }));
@@ -607,7 +638,7 @@ function parseXArchive(text){
   let d; try { d = xData(text); } catch (e){ return unreadable("x", "this doesn't look like X's follower.js or following.js"); }
   return readInto("x", d, (it) => {
     const w = it && (it.follower || it.following);
-    return w && /^\d+$/.test(w.accountId) ? makeEntry(w.accountId, { platform: "x", rid: w.accountId, href: w.userLink, sources: [it.follower ? "followers" : "following"] }) : null;
+    return w && /^\d+$/.test(w.accountId) ? makeEntry(w.accountId, { platform: "x", rid: w.accountId, href: "https://twitter.com/intent/user?user_id=" + w.accountId, sources: [it.follower ? "followers" : "following"] }) : null;
   });
 }
 /* TikTok: the lists move around between versions, so look for them by name */
@@ -632,7 +663,7 @@ function parseFacebook(text){
   let d; try { d = JSON.parse(text); } catch (e){ return unreadable("facebook", "not valid JSON: " + e.message); }
   return readInto("facebook", d.friends_v2 || d.friends || [], (f) => {
     const n = fixMeta(f && f.name).trim();
-    return n ? makeEntry(n, { platform: "facebook", displayName: n, ts: f.timestamp || null, sources: ["followers", "following"], href: "https://www.facebook.com/search/people/?q=" + encodeURIComponent(n) }) : null;
+    return n ? makeEntry(n, { platform: "facebook", displayName: n, ts: f.timestamp || null, sources: ["followers", "following"], href: fbSearch(n) }) : null;
   });
 }
 /* LinkedIn puts a few lines of notes above the real header */
@@ -669,68 +700,66 @@ function peopleFromConnector(d){
 }
 
 /* ---------- ZIP reader (FR-15) — minimal, zero-dep, evergreen browsers ---------- */
-/* Parses the central directory; inflates deflate entries via DecompressionStream. */
+/* file = a File or Blob. Reads the list of contents, then only the entries asked for, so an archive of many
+   gigabytes never has to fit in memory. Inflates deflate entries via DecompressionStream. */
 function zipHasSupport(){ return typeof DecompressionStream !== "undefined"; }
-function zipEntries(buf){
-  const dv = new DataView(buf);
-  const len = buf.byteLength;
-  // find End Of Central Directory (PK\x05\x06) scanning back <= 66000 bytes
-  let eocd = -1;
-  const stop = Math.max(0, len - 66000);
-  for (let i = len - 22; i >= stop; i--){
-    if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+const zipBytes = async (file, from, to) => new DataView(await file.slice(from, to).arrayBuffer());
+const num64 = (dv, at) => Number(dv.getBigUint64(at, true));
+async function zipEntries(file){
+  const from = Math.max(0, file.size - 66000), end = await zipBytes(file, from, file.size);
+  // find End Of Central Directory (PK\x05\x06), from the back
+  let at = end.byteLength - 22;
+  while (at >= 0 && end.getUint32(at, true) !== 0x06054b50) at--;
+  if (at < 0) throw new Error("not a ZIP (no end-of-central-directory found)");
+  let count = end.getUint16(at + 10, true), off = end.getUint32(at + 16, true);
+  if ((count === 0xffff || off === 0xffffffff) && at >= 20 && end.getUint32(at - 20, true) === 0x07064b50){
+    const p = num64(end, at - 12), z = await zipBytes(file, p, p + 56);      // over 4 GB or 65,535 files, the real numbers are in a second record (ZIP64)
+    if (z.getUint32(0, true) !== 0x06064b50) throw new Error("bad ZIP64 record");
+    count = num64(z, 32); off = num64(z, 48);
   }
-  if (eocd < 0) throw new Error("not a ZIP (no end-of-central-directory found)");
-  const count = dv.getUint16(eocd + 10, true);
-  let off = dv.getUint32(eocd + 16, true);
-  const entries = [];
-  const td = new TextDecoder();
-  for (let n = 0; n < count; n++){
-    if (dv.getUint32(off, true) !== 0x02014b50) throw new Error("bad central directory record");
-    const method = dv.getUint16(off + 10, true);
-    const csize = dv.getUint32(off + 20, true);
-    const usize = dv.getUint32(off + 24, true);
-    const nlen = dv.getUint16(off + 28, true);
-    const elen = dv.getUint16(off + 30, true);
-    const clen = dv.getUint16(off + 32, true);
-    const lho = dv.getUint32(off + 42, true);
-    const name = td.decode(new Uint8Array(buf, off + 46, nlen)).replace(/\\/g, "/");      // some Windows tools write backslashes
-    entries.push({ name, method, csize, usize, lho });
-    off += 46 + nlen + elen + clen;
+  const dir = await zipBytes(file, off, from + at), entries = [], td = new TextDecoder();
+  for (let n = 0, i = 0; n < count; n++){
+    if (dir.getUint32(i, true) !== 0x02014b50) throw new Error("bad central directory record");
+    const nlen = dir.getUint16(i + 28, true), elen = dir.getUint16(i + 30, true), clen = dir.getUint16(i + 32, true);
+    const e = { name: td.decode(new Uint8Array(dir.buffer, i + 46, nlen)).replace(/\\/g, "/"),      // some Windows tools write backslashes
+      locked: !!(dir.getUint16(i + 8, true) & 1), method: dir.getUint16(i + 10, true), csize: dir.getUint32(i + 20, true), usize: dir.getUint32(i + 24, true), lho: dir.getUint32(i + 42, true) };
+    for (let x = i + 46 + nlen, stop = x + elen; x + 4 <= stop; x += 4 + dir.getUint16(x + 2, true)){
+      if (dir.getUint16(x, true) !== 1) continue;
+      let v = x + 4; for (const k of ["usize", "csize", "lho"]) if (e[k] === 0xffffffff){ e[k] = num64(dir, v); v += 8; }      // only the numbers that didn't fit are here
+    }
+    entries.push(e); i += 46 + nlen + elen + clen;
   }
   return entries;
 }
-async function zipExtract(buf, entry){
-  const dv = new DataView(buf);
-  const off = entry.lho;
-  if (dv.getUint32(off, true) !== 0x04034b50) throw new Error("bad local header for " + entry.name);
-  const nlen = dv.getUint16(off + 26, true);
-  const elen = dv.getUint16(off + 28, true);
-  const dataStart = off + 30 + nlen + elen;
-  const slice = buf.slice(dataStart, dataStart + entry.csize);
-  if (entry.method === 0) return slice;                      // stored
-  if (entry.method === 8){                                   // deflate
-    const ds = new DecompressionStream("deflate-raw");
-    const stream = new Blob([slice]).stream().pipeThrough(ds);
-    return await new Response(stream).arrayBuffer();
+/* max = how many bytes it may unpack to: about the longest text a browser can hold */
+async function zipExtract(file, entry, max = 4e8){
+  const name = entry.name.split("/").pop();
+  if (entry.locked) throw new Error(name + " is locked with a password. Unzip it yourself, then drop the files");
+  if (entry.method !== 0 && entry.method !== 8) throw new Error("unsupported compression method " + entry.method + " in " + name);
+  const head = await zipBytes(file, entry.lho, entry.lho + 30);
+  if (head.getUint32(0, true) !== 0x04034b50) throw new Error("bad local header for " + name);
+  const from = entry.lho + 30 + head.getUint16(26, true) + head.getUint16(28, true), data = file.slice(from, from + entry.csize).stream();
+  const out = (entry.method ? data.pipeThrough(new DecompressionStream("deflate-raw")) : data).getReader(), parts = []; let size = 0;
+  for (let r; !(r = await out.read()).done;){
+    parts.push(r.value); size += r.value.length;               // count what comes out: the size in the header can say anything
+    if (size > max){ out.cancel().catch(() => {}); throw new Error(name + " is too big for a browser to open"); }
   }
-  throw new Error("unsupported compression method " + entry.method + " in " + entry.name);
+  return new Blob(parts).arrayBuffer();
 }
 
 /* ---------- DOCX text extraction (FR-15) — regex on word/document.xml, no DOM ---------- */
+const XML = { __proto__: null, amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+/* in one pass, so "&amp;lt;" becomes "&lt;" and stops there */
+function xmlText(s){
+  return s.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (all, e) => { const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : e[0] === "#" ? +e.slice(1) : 0; return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : XML[e] || all; });
+}
 function docxTextFromXml(xml){
-  // paragraphs -> lines; concatenate all <w:t> runs within each paragraph
-  const paras = String(xml).split(/<\/w:p>/);
+  // paragraphs -> lines; concatenate all <w:t> runs within each paragraph. Shift+Enter starts a line too, or two names would run together
   const lines = [];
-  for (const p of paras){
-    let line = "";
-    const re = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g;
-    let m;
-    while ((m = re.exec(p))){
-      line += m[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-                  .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
-    }
-    if (line.trim()) lines.push(line);
+  for (const p of String(xml).split(/<\/w:p>/)){
+    const re = /<w:t(?:\s[^>]*[^\/>])?>([\s\S]*?)<\/w:t>|<w:(br|cr|tab)\b/g; let text = "", m;
+    while ((m = re.exec(p))) text += m[2] ? (m[2] === "tab" ? "\t" : "\n") : xmlText(m[1]);
+    lines.push(...text.split("\n").filter((l) => l.trim()));
   }
   return lines.join("\n");
 }
@@ -779,6 +808,9 @@ const PRESETS = {
 };
 PRESETS.maxfolio = { mode: "maxfolio", layout: "swipe", demo: true, binName: "Pass", tiers: [ { key: "t1", name: "Connect" }, { key: "t2", name: "Take their job" }, { key: "t3", name: "Post about it" } ] };
 const CADENCES = ["", "weekly", "monthly", "quarterly", "annual"];
+const AWAY = 120000;                      // a gap this long between two swipes is a break, not slow swiping
+/* lists kept by name have no prototype, or someone called "constructor" would look sorted before you'd seen them */
+const byName = (data) => Object.assign(Object.create(null), data);
 
 /* ---------- session engine (FR-5..FR-8, FR-16) ---------- */
 class SessionEngine {
@@ -792,10 +824,11 @@ class SessionEngine {
     this.byId = new Map();
     this.queue = [];              // ids awaiting decision
     this.cursor = 0;
-    this.assignments = {};        // id -> tierKey | 'bin'
+    this.assignments = byName();  // id -> tierKey | 'bin'
     this.undoStack = [];          // actions
-    this.rankings = {};           // tierKey -> {orderedIds, method, completedAt}
-    this.cadence = {};            // tierKey -> cadence string (professional)
+    this.rankings = byName();     // tierKey -> {orderedIds, method, completedAt}
+    this.duels = byName();        // tierKey -> a duel run that isn't finished (DuelRun.state)
+    this.cadence = byName();      // tierKey -> cadence string (professional)
     this.twoPass = false;
     this.phase = "full";          // 'binary' | 'full'
     this.keepPool = [];           // ids kept in binary phase
@@ -803,8 +836,10 @@ class SessionEngine {
     this.decisions = 0;
     this.firstDecisionAt = null;
     this.lastDecisionAt = null;
+    this.activeMs = 0;            // time spent swiping, without the breaks
+    this.timed = 0;               // how many decisions that time covers
     this.layout = "circles";      // 'circles' = a circle per direction | 'swipe' = right keeps, left lets go
-    this.applied = {};            // id -> {unfollow|remove|follow|gone: when} — what has really changed on the account
+    this.applied = byName();      // id -> {unfollow|remove|follow|gone: when} — what has really changed on the account
     this.accounts = {};           // platform -> {id, handle} the lists were loaded from
     this.platform = "";           // where people are when their list didn't say
     this.demo = false;            // made-up people: never offer to change a real account
@@ -831,8 +866,9 @@ class SessionEngine {
   remaining(){ return Math.max(0, this.queue.length - this.cursor); }
   totalInPass(){ return this.queue.length; }
   _tick(){
+    const now = Date.now(), gap = now - (this.lastDecisionAt || 0);
+    if (gap >= 0 && gap < AWAY){ this.timed++; this.activeMs += gap; }
     this.decisions++;
-    const now = Date.now();
     if (!this.firstDecisionAt) this.firstDecisionAt = now;
     this.lastDecisionAt = now;
   }
@@ -872,9 +908,10 @@ class SessionEngine {
     } else if (a.kind === "restore"){
       const ri = this.queue.lastIndexOf(a.id);
       if (ri >= this.cursor) this.queue.splice(ri, 1);   // take the re-queued copy back out
-      this.assignments[a.id] = "bin";
+      this.assignments[a.id] = a.from || "bin";
     } else if (a.kind === "clearRank"){
-      this.rankings[a.tierKey] = a.prev;
+      if (a.prev) this.rankings[a.tierKey] = a.prev;
+      if (a.run) this.duels[a.tierKey] = a.run;
     }
     return true;
   }
@@ -888,11 +925,11 @@ class SessionEngine {
     }
   }
   done(){ return this.phase === "full" && this.cursor >= this.queue.length; }
-  restoreFromBin(id){
-    if (this.assignments[id] !== "bin") return false;
-    delete this.assignments[id];
-    this.queue.push(id);           // back into the (finished) queue for re-triage
-    this.undoStack.push({ kind: "restore", id });
+  /* take someone out of their pile and put them back in line for a new decision */
+  putBack(id){
+    const from = this.assignments[id]; if (!from) return false;
+    delete this.assignments[id]; this.queue.push(id);
+    this.undoStack.push({ kind: "restore", id, from });
     return true;
   }
   /* go through a whole pile again */
@@ -915,38 +952,49 @@ class SessionEngine {
     }
     return ids;
   }
-  rankOf(tierKey, id){
+  /* the order of a pile, without anyone who has since moved to another one */
+  rankedIds(tierKey){
     const rk = this.rankings[tierKey];
-    if (!rk || !rk.orderedIds) return null;
-    const i = rk.orderedIds.indexOf(id);
+    return rk && rk.orderedIds ? rk.orderedIds.filter((id) => this.assignments[id] === tierKey) : [];
+  }
+  rankOf(tierKey, id){
+    const i = this.rankedIds(tierKey).indexOf(id);
     return i >= 0 ? i + 1 : null;
   }
   setRanking(tierKey, orderedIds, method){
     this.rankings[tierKey] = { orderedIds: orderedIds.slice(), method, completedAt: Date.now() };
+    delete this.duels[tierKey];
   }
   clearRanking(tierKey){
-    const prev = this.rankings[tierKey] || null;
-    delete this.rankings[tierKey];
-    this.undoStack.push({ kind: "clearRank", tierKey, prev });
+    const prev = this.rankings[tierKey] || null, run = this.duels[tierKey] || null;
+    delete this.rankings[tierKey]; delete this.duels[tierKey];
+    this.undoStack.push({ kind: "clearRank", tierKey, prev, run });
     return prev;
   }
+  /* duels that can be carried on (FR-23): a run cut short, or an order from duels that not everyone is in.
+     People may have moved between piles since, so it goes by who is in this one now. null = nothing to carry on. */
+  duelsLeft(tierKey){
+    const rk = this.rankings[tierKey], d = this.duels[tierKey] || (rk && /^duel/.test(rk.method) ? { ids: rk.orderedIds, placed: rk.orderedIds.length } : null);
+    if (!d) return null;
+    const others = new Set(this.tierMembers(tierKey)), ids = []; let placed = 0;
+    d.ids.forEach((id, i) => { if (others.delete(id)){ ids.push(id); if (i < d.placed) placed++; } });
+    const same = placed === d.placed && ids[placed] === d.ids[placed] && d.lo >= 0 && d.lo < d.hi && d.hi <= placed;      // halfway through placing someone
+    ids.push(...others);
+    return placed > 1 && placed < ids.length ? { ids, placed, lo: same ? d.lo : 0, hi: same ? d.hi : placed } : null;
+  }
   stats(){
-    const el = (this.lastDecisionAt && this.firstDecisionAt) ? (this.lastDecisionAt - this.firstDecisionAt) : 0;
-    const mins = el / 60000;
-    const pace = mins > 0.05 ? this.decisions / mins : 0;
-    const rem = this.remaining();
-    const projMin = pace > 0 ? rem / pace : null;
-    return { decisions: this.decisions, elapsedMs: el, perMin: pace, remaining: rem, projectedMin: projMin };
+    const pace = this.activeMs > 3000 ? this.timed / (this.activeMs / 60000) : 0, rem = this.remaining();
+    return { decisions: this.decisions, elapsedMs: this.activeMs, perMin: pace, remaining: rem, projectedMin: pace > 0 ? rem / pace : null };
   }
   serialize(){
     return {
       app: "winnow", version: this.version, appVersion: WINNOW_VERSION,
       mode: this.mode, tiers: this.tiers, binName: this.binName,
       entries: this.entries, queue: this.queue, cursor: this.cursor,
-      assignments: this.assignments, rankings: this.rankings, cadence: this.cadence,
+      assignments: this.assignments, rankings: this.rankings, duels: this.duels, cadence: this.cadence,
       twoPass: this.twoPass, phase: this.phase, keepPool: this.keepPool,
-      startedAt: this.startedAt, decisions: this.decisions,
-      firstDecisionAt: this.firstDecisionAt, lastDecisionAt: this.lastDecisionAt,
+      startedAt: this.startedAt, decisions: this.decisions, undoStack: this.undoStack.slice(-1000),
+      firstDecisionAt: this.firstDecisionAt, lastDecisionAt: this.lastDecisionAt, activeMs: this.activeMs, timed: this.timed,
       layout: this.layout, applied: this.applied, accounts: this.accounts, platform: this.platform, demo: this.demo
     };
   }
@@ -961,9 +1009,10 @@ class SessionEngine {
     s.byId = new Map(s.entries.map(e => [e.id, e]));
     s.queue = data.queue || s.entries.map(e => e.id);
     s.cursor = data.cursor || 0;
-    s.assignments = data.assignments || {};
-    s.rankings = data.rankings || {};
-    s.cadence = data.cadence || {};
+    s.assignments = byName(data.assignments);
+    s.rankings = byName(data.rankings);
+    s.duels = byName(data.duels);
+    s.cadence = byName(data.cadence);
     s.twoPass = !!data.twoPass;
     s.phase = data.phase || "full";
     s.keepPool = data.keepPool || [];
@@ -971,7 +1020,8 @@ class SessionEngine {
     s.decisions = data.decisions || 0;
     s.firstDecisionAt = data.firstDecisionAt || null;
     s.lastDecisionAt = data.lastDecisionAt || null;
-    s.layout = data.layout || "circles"; s.applied = data.applied || {}; s.accounts = data.accounts || {}; s.platform = data.platform || ""; s.demo = !!data.demo;
+    s.activeMs = data.activeMs || 0; s.timed = data.timed || 0; s.undoStack = data.undoStack || [];
+    s.layout = data.layout || "circles"; s.applied = byName(data.applied); s.accounts = data.accounts || {}; s.platform = data.platform || ""; s.demo = !!data.demo;
     return s;
   }
 }
@@ -1002,7 +1052,7 @@ function buildPlan(s){
     for (const kind of kinds){
       const g = plans[p] || (plans[p] = { unfollow: [], remove: [], follow: [], cant: 0 });
       if (P && !P.can.includes(kind)){ if (kind === "remove") g.cant++; continue; }
-      g[kind].push({ key: kind + ":" + e.id, id: e.id, kind, platform: p, username: e.username, rid: e.rid, name: e.displayName, href: e.href || profileUrl(p, e.username) });
+      g[kind].push({ key: kind + ":" + e.id, id: e.id, kind, platform: p, username: e.username, rid: e.rid, name: e.displayName, href: linkFor(p, e) });
     }
   }
   return plans;
@@ -1016,6 +1066,13 @@ function recordApplied(s, id, what, when){
 function forgetApplied(s, id, what){
   const a = s.applied[id]; if (!a) return;
   delete a[what]; if (!Object.keys(a).length) delete s.applied[id];
+}
+/* A change was taken back. kind = what was done to take it back. If that's how the list had it, there's nothing
+   left to remember. If not, remember where it stands now: they may have been unfollowed, followed again and so on. */
+function recordUndone(s, id, kind){
+  const from = s.byId.get(id).sources, listed = from.includes("following") || !from.includes("followers");      // a list that didn't say counts as people you follow
+  forgetApplied(s, id, "follow"); forgetApplied(s, id, "unfollow");
+  if ((kind === "follow") !== listed) recordApplied(s, id, kind);
 }
 
 /* ---------- Maxfolio: made-up people to practise on, and the tricks a feed plays on you ---------- */
@@ -1134,13 +1191,15 @@ function expectedTotal(n, placedSoFar){
 
 /* ---------- duel run (FR-23, ADR-003): binary insertion, async human comparator ---------- */
 class DuelRun {
-  /* ids: array of entry ids for one tier; order is randomized by caller if desired */
-  constructor(ids){
+  /* ids: array of entry ids for one tier; order is randomized by caller if desired.
+     from: { placed, lo, hi } to carry on an earlier run, whose first ids are in order already */
+  constructor(ids, from){
     if (!ids || ids.length < 2) throw new Error("duel needs at least 2 items");
+    const { placed, lo, hi } = from || { placed: 1, lo: 0, hi: 1 };
     this.items = ids.slice();
-    this.sorted = [this.items[0]];   // sorted[0] = rank #1 (closest)
-    this.i = 1;                       // index of current candidate in items
-    this.lo = 0; this.hi = 1;         // insertion search window: [lo, hi)
+    this.sorted = this.items.slice(0, placed);   // sorted[0] = rank #1 (closest)
+    this.i = placed;                  // index of current candidate in items
+    this.lo = lo; this.hi = hi;       // insertion search window: [lo, hi)
     this.comparisons = 0;
     this.answers = [];                // {a: candidate, b: existing, winner}
     this.history = [];                // snapshots for undo
@@ -1148,6 +1207,8 @@ class DuelRun {
   get n(){ return this.items.length; }
   get placed(){ return this.sorted.length; }
   complete(){ return this.i >= this.n; }
+  /* what to save so it can be carried on later. The undo steps aren't in it. */
+  state(){ return { ids: this.sorted.concat(this.items.slice(this.i)), placed: this.placed, lo: this.lo, hi: this.hi }; }
   /* the pair to show, or null if complete / auto-insert pending */
   currentPair(){
     if (this.complete()) return null;
@@ -1182,25 +1243,11 @@ class DuelRun {
   /* anytime stop: committed order = everyone fully placed, in order (Section 7.4) */
   stop(){ return this.committed(); }
   committed(){ return this.sorted.slice(0, this.placed); }
-  estimateRemaining(){
-    if (this.complete()) return 0;
-    /* expected cost: finish current insertion (expected over remaining window) + future items */
-    let est = 0;
-    const w = Math.max(0, this.hi - this.lo);
-    if (w > 1) est += Math.log2(w);           // remaining bisection of current window
-    else if (w === 1) est += 0;
-    for (let j = this.i + (w > 0 ? 1 : 0); j < this.n; j++){
-      est += expectedInsertCost(j);           // inserting item j among j placed
-    }
-    /* if current candidate not yet started (fresh window == whole sorted), count it fully */
-    if (w === this.sorted.length && w > 0){
-      est = expectedInsertCost(this.placed);
-      for (let j = this.i + 1; j < this.n; j++) est += expectedInsertCost(j);
-    }
-    return Math.max(1, Math.round(est));
-  }
+  /* choices left: the rest of the search for the current person, then everyone after them */
+  _left(cost){ let c = cost(this.hi - this.lo); for (let k = this.i + 1; k < this.n; k++) c += cost(k); return this.complete() ? 0 : c; }
+  estimateRemaining(){ return Math.round(this._left(expectedInsertCost)); }
+  worstRemaining(){ return this._left(worstInsertCost); }
   estimateInitial(){ return Math.round(expectedTotal(this.n, 1)); }
-  worstBound(){ return worstCaseTotal(this.n); }
 }
 
 /* consistency check used by tests and honored by construction:
@@ -1226,87 +1273,124 @@ function rankMethodsFor(n){
 }
 
 /* ---------- exports (FR-10, FR-18, FR-25) ---------- */
-function exportCSV(session){
+/* only = one pile's key, or nothing for all of them */
+function exportCSV(session, only){
   const prof = session.mode === "professional";
   const head = ["username", "display_name", "profile_url", "tier", "rank", "overlap", "source", "platform"];
   if (prof) head.splice(5, 0, "cadence");
   const rows = [head.join(",")];
-  const emit = (e, tierName, rank, cad) => {
-    const cells = [e.username, e.displayName, e.href, tierName, rank == null ? "" : rank,
-                   overlapOf(e), e.sources.join("+") || "list", platformOf(session, e)];
-    if (prof) cells.splice(5, 0, cad || "");
-    rows.push(cells.map(csvEscape).join(","));
-  };
-  for (const t of session.tiers){
-    const cad = session.cadence[t.key] || "";
-    for (const id of session.tierMembers(t.key)){
-      emit(session.byId.get(id), t.name, session.rankOf(t.key, id), cad);
-    }
-  }
-  for (const id of session.tierMembers("bin")){
-    emit(session.byId.get(id), session.binName, null, "");
+  for (const t of session.tiers.concat({ key: "bin", name: session.binName })){
+    if (only && t.key !== only) continue;
+    const ranked = t.key === "bin" ? 0 : session.rankedIds(t.key).length;
+    session.tierMembers(t.key).forEach((id, i) => {            // the ranked ones come first, in order
+      const e = session.byId.get(id), cells = [e.username, e.displayName, e.href, t.name, i < ranked ? i + 1 : "", overlapOf(e), e.sources.join("+") || "list", platformOf(session, e)];
+      if (prof) cells.splice(5, 0, session.cadence[t.key] || "");
+      rows.push(cells.map(csvEscape).join(","));
+    });
   }
   return rows.join("\r\n");
 }
-function exportJSON(session){
+/* Everyone is in it, sorted or not, so a session that's halfway can be carried on from the file.
+   The platform's own id for someone is not: a file can be edited, and the name you read has to be the account that changes. */
+function exportJSON(session, only){
   const record = (id, rank) => {
     const e = session.byId.get(id);
     return { username: e.username, displayName: e.displayName, href: e.href, overlap: overlapOf(e), rank,
-             platform: e.platform || undefined, rid: e.rid || undefined, note: e.note || undefined, applied: session.applied[id] };
+             platform: e.platform || undefined, note: e.note || undefined, ts: e.ts || undefined, last: e.last || undefined, applied: session.applied[id] };
   };
+  const unsorted = (ids) => ids.map((id) => record(id, null)), sweep = session.phase === "binary", of = (key) => only && key !== only ? [] : session.tierMembers(key);
   const out = {
     app: "winnow", format: 1, appVersion: WINNOW_VERSION, exportedAt: new Date().toISOString(),
     mode: session.mode, layout: session.layout, platform: session.platform || undefined, accounts: session.accounts, demo: session.demo || undefined,
-    tiers: session.tiers.map(t => ({
-      key: t.key, name: t.name,
-      cadence: session.mode === "professional" ? (session.cadence[t.key] || "") : undefined,
-      ranked: !!session.rankings[t.key],
-      rankMethod: session.rankings[t.key] ? session.rankings[t.key].method : undefined,
-      entries: session.tierMembers(t.key).map(id => record(id, session.rankOf(t.key, id)))
-    })),
-    bin: { name: session.binName, entries: session.tierMembers("bin").map(id => record(id, null)) }
+    decisions: only ? of(only).length : session.decisions, twoPass: session.twoPass || undefined, phase: sweep && !only ? "binary" : undefined,
+    duels: !only && Object.keys(session.duels).length ? session.duels : undefined,
+    tiers: session.tiers.map(t => {
+      const ids = of(t.key), ranked = ids.length ? session.rankedIds(t.key).length : 0;
+      return { key: t.key, name: t.name, cadence: session.mode === "professional" ? (session.cadence[t.key] || "") : undefined,
+        ranked: ranked > 0, rankMethod: ranked ? session.rankings[t.key].method : undefined, entries: ids.map((id, i) => record(id, i < ranked ? i + 1 : null)) };
+    }),
+    bin: { name: session.binName, entries: unsorted(of("bin")) },
+    kept: sweep && !only ? unsorted(session.keepPool) : undefined,            // kept in the rough sweep, not in a circle yet
+    waiting: only ? undefined : unsorted(session.queue.slice(session.cursor))   // not decided yet, in the order they'll come up
   };
   return JSON.stringify(out, null, 2);
 }
-/* re-import of a winnow JSON export → full session, rankings intact (FR-25) */
+/* re-import of a winnow JSON export → full session, rankings intact (FR-25). Files can be edited, so every field is checked. */
 function importWinnowJSON(text){
   let d; try { d = JSON.parse(text); } catch (e){ throw new Error("invalid JSON"); }
   if (!d || d.app !== "winnow" || !Array.isArray(d.tiers)) throw new Error("not a Winnow export");
-  const s = new SessionEngine();
-  s.mode = d.mode || "personal";
-  s.tiers = d.tiers.map(t => ({ key: t.key, name: t.name }));
-  s.binName = (d.bin && d.bin.name) || "Set Aside";
+  const s = new SessionEngine(), rows = (x) => Array.isArray(x) ? x : [];
+  s.mode = d.mode === "professional" ? "professional" : "personal";
+  s.tiers = d.tiers.map((t, i) => ({ key: "t" + (i + 1), name: String((t && t.name) || "Pile " + (i + 1)) }));
+  s.binName = String((d.bin && d.bin.name) || "Set Aside");
   s.layout = d.layout === "swipe" ? "swipe" : "circles"; s.demo = !!d.demo; s.platform = PLATFORMS[d.platform] ? d.platform : "";
   for (const [k, a] of Object.entries(d.accounts || {})) if (PLATFORMS[k] && a && a.id && a.handle) s.accounts[k] = { id: String(a.id), handle: String(a.handle) };
-  const entries = [];
   const add = (rec) => {
-    const e = makeEntry(rec.username, { displayName: rec.displayName, href: rec.href, platform: rec.platform, rid: rec.rid, note: rec.note,
-      sources: rec.overlap === "mutual" ? ["followers", "following"]
-             : rec.overlap === "follows you" ? ["followers"]
-             : rec.overlap === "you follow" ? ["following"] : ["list"] });
-    for (const k of KINDS.concat("gone")) if (rec.applied && rec.applied[k] > 0) recordApplied(s, e.id, k, rec.applied[k]);
-    entries.push(e); return e;
+    const r = rec || {}, e = makeEntry(typeof r.username === "string" ? r.username : "", { displayName: String(r.displayName || ""), href: r.href, platform: r.platform, note: String(r.note || ""),
+      ts: r.ts > 0 ? Number(r.ts) : null, last: /^\d{4}-\d\d-\d\d$/.test(r.last) ? r.last : "",
+      sources: r.overlap === "mutual" ? ["followers", "following"]
+             : r.overlap === "follows you" ? ["followers"]
+             : r.overlap === "you follow" ? ["following"] : ["list"] });
+    if (!e.username || s.byId.has(e.id)) return "";
+    s.entries.push(e); s.byId.set(e.id, e);
+    for (const k of KINDS.concat("gone")) if (r.applied && r.applied[k] > 0) recordApplied(s, e.id, k, Number(r.applied[k]));
+    return e.id;
   };
-  for (const t of d.tiers){
-    if (t.cadence) s.cadence[t.key] = t.cadence;
-    const ordered = [];
-    for (const rec of (t.entries || [])){
-      const e = add(rec);
-      s.assignments[e.id] = t.key;
-      if (rec.rank != null) ordered[rec.rank - 1] = e.id;
-    }
-    const orderedIds = ordered.filter(Boolean);
-    if (orderedIds.length) s.rankings[t.key] = { orderedIds, method: t.rankMethod || "import", completedAt: Date.now() };
-  }
-  for (const rec of ((d.bin && d.bin.entries) || [])){
-    const e = add(rec); s.assignments[e.id] = "bin";
-  }
-  s.entries = entries;
-  s.byId = new Map(entries.map(e => [e.id, e]));
-  s.queue = entries.map(e => e.id);
-  s.cursor = s.queue.length;      // fully decided → straight to results
-  s.phase = "full";
+  const put = (rec, pile) => { const id = add(rec); if (id){ s.assignments[id] = pile; s.queue.push(id); } return id; };
+  d.tiers.forEach((t, i) => {
+    const key = s.tiers[i].key, order = [], run = d.duels && d.duels[key];
+    if (t && CADENCES.includes(t.cadence)) s.cadence[key] = t.cadence;
+    for (const rec of rows(t && t.entries)){ const id = put(rec, key); if (id && rec.rank > 0) order.push([rec.rank, id]); }
+    if (order.length) s.rankings[key] = { orderedIds: order.sort((a, b) => a[0] - b[0]).map((x) => x[1]), method: String(t.rankMethod || "import"), completedAt: Date.now() };
+    if (run && Array.isArray(run.ids)) s.duels[key] = { ids: run.ids.map(String), placed: Math.floor(run.placed), lo: Math.floor(run.lo), hi: Math.floor(run.hi) };
+  });
+  for (const rec of rows(d.bin && d.bin.entries)) put(rec, "bin");
+  const kept = rows(d.kept).map(add).filter(Boolean), sweep = d.phase === "binary";
+  s.phase = sweep ? "binary" : "full"; s.twoPass = sweep || !!d.twoPass; s.decisions = d.decisions > 0 ? Math.floor(d.decisions) : 0;
+  s.cursor = s.queue.length + (sweep ? kept.length : 0); if (sweep) s.keepPool = kept;
+  s.queue = s.queue.concat(kept, rows(d.waiting).map(add).filter(Boolean));
+  s._maybeAdvancePhase();
   return s;
+}
+
+/* ---------- saving on this device: IndexedDB, or localStorage where that's refused (FR-13) ---------- */
+/* Takes functions that hand over the two stores, because in some browsers just touching them throws.
+   set and del answer whether it worked, so nothing gets called saved or wiped when it wasn't. */
+function makeStore(getIdb, getLocal){
+  let open = null, last = Promise.resolve();
+  const inTurn = (fn) => (last = last.then(fn));             // one at a time: a slow save must not land after the wipe that follows it
+  const db = () => open || (open = new Promise((res, rej) => {
+    const r = getIdb().open("winnow", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => { r.result.onclose = () => { open = null; }; res(r.result); };
+    r.onerror = () => { open = null; rej(r.error); };        // try afresh next time
+  }));
+  const idb = async (mode, fn) => {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const tx = d.transaction("kv", mode), rq = fn(tx.objectStore("kv"));
+      tx.oncomplete = () => res(rq.result);
+      tx.onerror = tx.onabort = () => rej(tx.error);         // a full disk shows up as an abort
+    });
+  };
+  const local = (fn) => { try { return fn(getLocal()); } catch (e){ return undefined; } };
+  return {
+    /* if one of the two refused at some point, both can hold a copy. The newer one counts. */
+    get: (k) => inTurn(async () => {
+      let a; try { a = await idb("readonly", (st) => st.get(k)); } catch (e){}
+      const b = local((l) => JSON.parse(l.getItem("wn:" + k)));
+      return b && (!a || (b.savedAt || 0) > (a.savedAt || 0)) ? b : a;
+    }),
+    set: (k, v) => inTurn(async () => {
+      v = Object.assign({}, v, { savedAt: Date.now() });
+      try { await idb("readwrite", (st) => st.put(v, k)); local((l) => l.removeItem("wn:" + k)); return true; }
+      catch (e){ return !!local((l) => { l.setItem("wn:" + k, JSON.stringify(v)); return true; }); }
+    }),
+    del: (k) => inTurn(async () => {
+      const gone = local((l) => { l.removeItem("wn:" + k); return true; });
+      try { await idb("readwrite", (st) => st.delete(k)); return !!gone; } catch (e){ return false; }
+    })
+  };
 }
 /* ===CORE-END=== */
 
@@ -1327,15 +1411,16 @@ const el = (tag, attrs, ...kids) => {
 const soft = (name) => wrapPoints(name).flatMap((x) => [x, el("wbr")]);
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function announce(msg){ const l = $("#live"); l.textContent = ""; setTimeout(() => { l.textContent = msg; }, 30); }
-let toastTimer = null;
-function toast(msg, undoFn){
+let toastTimer = null, undoShown = false;
+/* the button says Undo unless it's given another name */
+function toast(msg, action, label){
   const t = $("#toast"); t.innerHTML = "";
-  t.append(msg);
-  if (undoFn){ const b = el("button", { onclick: () => { undoFn(); hideToast(); } }, "Undo"); t.append(b); }
+  t.append(msg); undoShown = !!action && !label;
+  if (action) t.append(el("button", { onclick: () => { hideToast(); action(); } }, label || "Undo"));
   t.style.display = "block";
-  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, undoFn ? 6000 : 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, label ? 60000 : action ? 6000 : 2600);
 }
-function hideToast(){ $("#toast").style.display = "none"; }
+function hideToast(){ undoShown = false; $("#toast").style.display = "none"; }
 let openModal = null;                    // closes the dialog on screen, if there is one
 function modal(build, onClose){
   if (openModal) openModal();
@@ -1369,37 +1454,9 @@ function show(screenId){
   window.scrollTo(0, 0);
 }
 
-/* ---------- tiny persistence: IndexedDB kv with localStorage fallback (FR-13) ---------- */
-const store = (() => {
-  let dbp = null;
-  function db(){
-    if (dbp) return dbp;
-    dbp = new Promise((res, rej) => {
-      try {
-        const r = indexedDB.open("winnow", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      } catch (e){ rej(e); }
-    });
-    return dbp;
-  }
-  async function idb(mode, fn){
-    const d = await db();
-    return new Promise((res, rej) => {
-      const tx = d.transaction("kv", mode);
-      const st = tx.objectStore("kv");
-      const rq = fn(st);
-      tx.oncomplete = () => res(rq && rq.result);
-      tx.onerror = () => rej(tx.error);
-    });
-  }
-  return {
-    async get(k){ try { return await idb("readonly", st => st.get(k)); } catch (e){ try { const v = localStorage.getItem("wn:" + k); return v ? JSON.parse(v) : undefined; } catch (_){ return undefined; } } },
-    async set(k, v){ try { await idb("readwrite", st => st.put(v, k)); } catch (e){ try { localStorage.setItem("wn:" + k, JSON.stringify(v)); } catch (_){} } },
-    async del(k){ try { await idb("readwrite", st => st.delete(k)); } catch (e){ try { localStorage.removeItem("wn:" + k); } catch (_){} } }
-  };
-})();
+/* ---------- what's kept on this device (FR-13) ---------- */
+const store = makeStore(() => indexedDB, () => localStorage);
+const NOT_GONE = "This browser wouldn't confirm that it's gone. Clear this site's data in the browser's settings to be sure.";
 function uiFlagGet(k){ try { return localStorage.getItem("wnui:" + k); } catch (e){ return null; } }
 function uiFlagSet(k, v){ try { localStorage.setItem("wnui:" + k, v); } catch (e){} }
 
@@ -1413,17 +1470,20 @@ let consentAskedThisSession = false;
 /* while the Maxfolio switch is on, S is a made-up session and yours waits in parked, with the screen you were on */
 let parked = null, practice = null;
 function real(){ return parked ? parked.S : S; }
-function touched(){ if (parked) return; dirty = true; persistThrottled(); }
+/* an Undo on screen is for the last thing you did, so it goes away when you do something else */
+function touched(){ if (parked) return; if (undoShown) hideToast(); dirty = true; persistThrottled(); }
 function saveKey(){ return "session:" + real().mode; }
+/* true once it's really saved. A full disk or a private window can refuse: then Winnow says so and stops calling it saved. */
 async function persistNow(){
-  if (!saveConsent) return;
-  await store.set(saveKey(), real().serialize());
-  $("#savestate") && renderSaveState();
+  if (!saveConsent) return false;
+  const ok = await store.set(saveKey(), real().serialize());
+  if (!ok && saveConsent){ saveConsent = false; toast("This browser wouldn't save it. Download the JSON from the results screen to keep a copy."); }
+  renderSaveState(); return ok && saveConsent;
 }
 async function startSaving(){
-  saveConsent = true;
-  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e){}   // ask the browser not to clear it
-  await persistNow();
+  saveConsent = true; const ok = await persistNow();
+  if (ok) try { navigator.storage.persist().catch(() => {}); } catch (e){}      // ask the browser not to clear it. Firefox puts that to you, so don't wait for the answer
+  return ok;
 }
 /* the date of a different saved session that saving now would replace */
 async function savedBefore(){ const d = await store.get(saveKey()); return d && d.startedAt !== S.startedAt && d.decisions ? new Date(d.lastDecisionAt || d.startedAt).toLocaleDateString() : ""; }
@@ -1510,14 +1570,14 @@ async function handleFile(file){
   try {
     if (/\.(zip|docx)$/.test(lower)){
       if (!zipHasSupport()){ logImport("✗ " + name + " — this browser can't unzip here. Unzip it yourself and drop the files, or paste the text.", "err"); return; }
-      const buf = await file.arrayBuffer(), ents = zipEntries(buf);
+      const ents = await zipEntries(file);
       if (lower.endsWith(".docx")){
         const doc = ents.find(e => e.name === "word/document.xml");
         if (!doc){ logImport("✗ " + name + " — no word/document.xml found", "err"); return; }
-        addPlain(parsePaste(docxTextFromXml(read(await zipExtract(buf, doc)))), name + " (text)"); return;
+        addPlain(parsePaste(docxTextFromXml(read(await zipExtract(file, doc)))), name + " (text)"); return;
       }
       const hits = ents.filter((e) => EXPORT_FILE.test(e.name));
-      for (const en of hits){ const res = parseExport(en.name, read(await zipExtract(buf, en))); addParsed(res, res.role ? [res.role] : [], name + " → " + en.name.split("/").pop()); }
+      for (const en of hits){ const res = parseExport(en.name, read(await zipExtract(file, en))); addParsed(res, res.role ? [res.role] : [], name + " → " + en.name.split("/").pop()); }
       if (!hits.length) logImport("✗ " + name + " — no follower, following, friends or connections file inside. If the layout changed, drop that one file, or paste the list.", "err");
       return;
     }
@@ -1531,7 +1591,7 @@ async function handleFile(file){
     }
     addPlain(parsePaste(text), name + " (as text)");
   } catch (err){
-    logImport("✗ " + name + " — " + (err instanceof DOMException ? "couldn't be read. If it's a folder, drop the ZIP or the files inside it." : err.message), "err");
+    logImport("✗ " + name + " — " + (err instanceof DOMException ? "couldn't be read. If it's a folder, drop the ZIP or the files inside it." : err instanceof RangeError ? "the file is cut off or damaged. Try downloading it again." : err.message), "err");
   }
 }
 const drop = $("#drop");
@@ -1571,7 +1631,7 @@ function connector(p){
 }
 function sendPlan(p, items){
   const c = connector(p); if (!c) return;
-  c.plan = { type: "plan", platform: p, account: S.accounts[p] || null, items: items.map(({ key, kind, username, rid, name }) => ({ key, kind, username, rid, name })) };
+  c.plan = { type: "plan", session: S.startedAt, platform: p, account: S.accounts[p] || null, items: items.map(({ key, kind, username, rid, name }) => ({ key, kind, username, rid, name })) };
   if (c.ready){ post(c, c.plan); c.plan = null; }
 }
 window.addEventListener("message", (e) => {
@@ -1595,11 +1655,9 @@ function gotPeople(d){
 let redraw = 0;
 function gotResult(d){
   const s = real(), at = String(d.key || "").indexOf(":"), id = String(d.key).slice(at + 1);
-  if (at < 0 || !s.byId.has(id) || !KINDS.includes(d.kind)) return;
-  const ok = d.status === "done" || d.status === "already";
-  if (d.type === "undone"){ if (ok) forgetApplied(s, id, d.kind === "follow" ? "unfollow" : "follow"); }
-  else if (ok) recordApplied(s, id, d.kind);
-  else if (d.status === "gone") recordApplied(s, id, "gone");
+  if (d.session !== s.startedAt || at < 0 || !s.byId.has(id) || !KINDS.includes(d.kind)) return;      // that window may still be busy with a list you've since put away
+  if (d.status === "gone") recordApplied(s, id, "gone");
+  else if (d.status === "done" || d.status === "already") (d.type === "undone" ? recordUndone : recordApplied)(s, id, d.kind);
   dirty = true; persistThrottled(); clearTimeout(redraw);
   redraw = setTimeout(() => { if ($("#screen-results").classList.contains("active")) drawResults(); }, 250);
 }
@@ -1610,13 +1668,13 @@ onClick("#startbtn", () => {
   const p = currentPreset(), accounts = {};
   for (const x of imported) if (x.account) accounts[x.platform] = x.account;
   S = new SessionEngine().init(whoToSort(), { mode: $("#modesel").value, tiers: p.tiers, binName: p.binName, layout: p.layout, twoPass: $("#twopass").checked, accounts, demo: imported.every((x) => x.demo) });
-  picks = {}; dirty = true; saveConsent = false; consentAskedThisSession = false;
+  picks = {}; dirty = true; saveConsent = false; consentAskedThisSession = false; hideToast();
   startTriage();
 });
 function adoptSession(sess, msg){
   setMaxfolio(false);
   S = sess; picks = {};
-  dirty = true;
+  dirty = true; consentAskedThisSession = false;
   toast(msg || "Session loaded.");
   if (S.done()) renderResults(); else startTriage();
 }
@@ -1638,7 +1696,7 @@ async function checkResume(){
           try { const sess = SessionEngine.restore(data); saveConsent = true; adoptSession(sess, "Resumed."); }
           catch (e){ toast("Couldn't restore: " + e.message); }
         } }, "Resume"),
-        el("button", { class: "danger", onclick: async () => { await store.del("session:" + mode); checkResume(); toast("Saved session deleted."); } }, "Delete"))));
+        el("button", { class: "danger", onclick: async () => { const gone = await store.del("session:" + mode); checkResume(); toast(gone ? "Saved session deleted." : NOT_GONE); } }, "Delete"))));
 }
 
 /* ---------- triage screen ---------- */
@@ -1682,7 +1740,7 @@ function renderCard(){
   const cur = S.current();
   if (!cur){ if (S.done()) finishTriage(); return; }
   const badge = (t) => el("span", { class: "badge" }, t), also = nameOf(cur) === cur.displayName ? "" : cur.displayName;
-  const when = (d) => d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  const when = (d) => d.toLocaleDateString(undefined, { month: "short", year: "numeric" }), url = linkFor(platformOf(S, cur), cur);
   cardEl = el("div", { class: "tiercard", role: "group", "aria-label": "Current person: " + nameOf(cur) },
     el("div", { class: "uname" }, ...soft(nameOf(cur))),
     also ? el("div", { class: "dname" }, also) : null,
@@ -1693,7 +1751,7 @@ function renderCard(){
       cur.pay ? badge("pays " + cur.pay) : null,
       cur.ts ? badge("since " + when(new Date(cur.ts * 1000))) : null,
       cur.last ? badge("last posted " + when(new Date(cur.last + "T12:00"))) : null,
-      cur.href ? el("a", { href: cur.href, target: "_blank", rel: "noopener noreferrer", class: "small", title: "Opens their profile in a new tab" }, "profile ↗") : null));
+      url ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: "small", title: "Opens in a new tab" }, (siteOf(url) ? "profile" : (toUrl(url) || { host: "link" }).host) + " ↗") : null));      // a site Winnow doesn't know goes by its address
   stage.append(cardEl);
   attachGestures(cardEl);
 }
@@ -1742,7 +1800,7 @@ function doUndo(){
 function doSkip(){
   if (busy) return;
   const cur = S.current();
-  if (S.skip()){ announce(parked ? "Next: " + nameOf(S.current()) : "Skipped to end."); renderCard(); if (parked) practised(cur, null); }
+  if (S.skip()){ touched(); announce(parked ? "Next: " + nameOf(S.current()) : "Skipped to end."); renderCard(); if (parked) practised(cur, null); }
   else toast("Last card — nothing to skip behind.");
 }
 /* after a mouse click let go of the button, so Space goes back to sorting cards */
@@ -1790,7 +1848,7 @@ function attachGestures(card){
   const THRESH = Math.max(80, Math.min(window.innerWidth, window.innerHeight) * 0.18);
   const way = () => { const ax = Math.abs(dx), ay = Math.abs(dy); return ax >= ay ? [dx > 0 ? "r" : "l", ax] : [dy > 0 ? "d" : "u", ay]; };
   card.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("a")) return;
+    if (e.button || !e.isPrimary || e.target.closest("a")) return;      // a right-click or a second finger isn't a swipe
     card.setPointerCapture(e.pointerId);
     dragging = true; moved = false;
     px = e.clientX; py = e.clientY; dx = dy = 0; t0 = performance.now();
@@ -1848,7 +1906,7 @@ async function maybeAskConsent(){
       old ? el("p", { class: "err" }, "It replaces the session you saved on " + old + ".") : "",
       el("p", { class: "muted small" }, "Safari clears a site's saved data after seven days without a visit, unless you add Winnow to your Home Screen. Download the JSON if you want a copy that lasts."),
       el("div", { class: "row" },
-        el("button", { class: "primary", onclick: async () => { closeFn(); await startSaving(); toast("Saving on this device from now on."); } }, "Yes, save here"),
+        el("button", { class: "primary", onclick: async () => { closeFn(); if (await startSaving()) toast("Saving on this device from now on."); } }, "Yes, save here"),
         el("button", { onclick: closeFn }, "No, keep it in memory only")));
   }, () => document.removeEventListener("keydown", aside, true));
   document.addEventListener("keydown", aside, true);
@@ -1860,7 +1918,7 @@ onClick("#morebtn", () => startTriage());
 /* ---------- results + ranking hub (FR-10, FR-20, FR-26, FR-27) ---------- */
 function renderSaveState(){
   $("#savestate").textContent = saveConsent
-    ? "Saving locally on this device (mode: " + S.mode + "). Wipe removes it completely."
+    ? "Saving locally on this device (mode: " + real().mode + "). Wipe removes it completely."
     : "Nothing is stored — this session lives in memory only until you choose to save.";
 }
 function markOf(id){ const a = S.applied[id]; return !a ? "" : a.gone ? "not found" : [a.unfollow && "unfollowed", a.remove && "removed", a.follow && "followed"].filter(Boolean).join(", "); }
@@ -1882,6 +1940,7 @@ function drawResults(){
       : (sorted - asideCount) + " kept in your circles · " + asideCount + " set aside — nothing lost") +
     " · " + st.decisions + (st.decisions === 1 ? " decision" : " decisions") +
     (mins > 0.1 ? " · " + mins.toFixed(1) + " min · " + (st.perMin).toFixed(1) + "/min" : "");
+  $("#leftnote").textContent = left ? "The CSV lists the people you've sorted. The JSON also keeps the " + left.toLocaleString() + " still to go, so you can carry on from it another day." : "";
   /* ranking guardrail intro (FR-26) — the honest framing of Section 7.6 */
   const anyRankable = !swipe && S.tiers.some(t => S.tierMembers(t.key).length >= 2);
   const ri = $("#rankintro"); ri.innerHTML = "";
@@ -1894,22 +1953,23 @@ function drawResults(){
   /* tier blocks */
   const box = $("#tierlists"); box.innerHTML = "";
   S.tiers.forEach((t, i) => {
-    const ids = S.tierMembers(t.key);
-    const rk = S.rankings[t.key];
+    const ids = S.tierMembers(t.key), ranked = S.rankedIds(t.key).length;
+    const rk = ranked ? S.rankings[t.key] : null, more = swipe ? null : S.duelsLeft(t.key);
     const head = el("div", { class: "spread" },
       el("div", null,
-        el("b", { style: "font-size:17px" }, t.name),
+        el("h2", { class: "plain" }, t.name),
         el("span", { class: "tag" }, "  · " + ids.length),
         rk ? el("span", { class: "badge rust", style: "margin-left:8px" },
-              "ranked · " + (rk.method === "topk" ? "top " + rk.orderedIds.length : "full")) : null),
+              "ranked · " + (ranked === ids.length ? "full" : rk.method === "topk" ? "top " + ranked : ranked + " of " + ids.length)) : null),
       el("div", { class: "row" },
-        el("button", { onclick: () => copyTierCSV(t) }, "Copy CSV"),
+        el("button", { "aria-label": "Copy CSV: " + t.name, onclick: () => copyTierCSV(t) }, "Copy CSV"),
+        more ? el("button", { onclick: () => openDuel(more.ids, t.key, more) }, "Carry on duels (" + more.placed + " of " + more.ids.length + ")") : null,
         swipe && ids.length ? el("button", { onclick: () => { S.requeue(t.key); touched(); startTriage(); } }, "Go again ↺") : null,
         !swipe && ids.length >= 2 ? el("button", { onclick: () => openRankRouter(t.key) }, rk ? "Re-rank" : "Rank ⇅") : null,
         rk ? el("button", { class: "quiet", onclick: () => {
               S.clearRanking(t.key); touched();
-              toast("Ranking cleared for " + t.name + ".", () => { S.undo(); touched(); renderResults(); });
-              renderResults();
+              toast("Ranking cleared for " + t.name + ".", () => { S.undo(); touched(); drawResults(); });
+              drawResults();
             } }, "Clear ranking") : null));
     const panel = el("div", { class: "panel tierblock", style: "border-left-color:" + TIER_COLORS[i] }, head);
     if (S.mode === "professional"){
@@ -1931,12 +1991,13 @@ function drawResults(){
   const bin = $("#binpanel"); bin.innerHTML = "";
   const binIds = S.tierMembers("bin");
   bin.append(el("div", { class: "spread" },
-    el("b", null, S.binName + (swipe ? "" : " — carried aside, kept whole, never ranked")),
-    el("span", { class: "tag" }, binIds.length + " entries")));
+    el("h2", { class: "plain" }, S.binName + (swipe ? "" : " — carried aside, kept whole, never ranked")),
+    el("div", { class: "row" }, el("span", { class: "tag" }, binIds.length + " entries"),
+      binIds.length ? el("button", { "aria-label": "Copy CSV: " + S.binName, onclick: () => copyTierCSV({ key: "bin", name: S.binName }) }, "Copy CSV") : null)));
   const bl = el("div", { style: "margin-top:8px" });
   binIds.slice(0, 200).forEach(id => {
     bl.append(personLine(id, null, el("button", { class: "quiet small", onclick: () => {
-      S.restoreFromBin(id); touched();
+      S.putBack(id); touched();
       toast(nameOf(S.byId.get(id)) + " back in the queue.", () => { S.undo(); touched(); renderResults(); });
       if (!S.done()) startTriage(); else renderResults();
     } }, "restore ↩")));
@@ -1996,7 +2057,7 @@ function visit(){
 }
 function guideMark(what){                 // what = the change that was made, "gone", or "" to leave them for later
   const it = guide.items[guide.i], seen = guide.seen;
-  it.was = what; if (what) recordApplied(S, it.id, what);
+  it.was = what; it.before = Object.assign({}, S.applied[it.id]); if (what) recordApplied(S, it.id, what);
   if (what === it.kind) guide.did++;
   touched(); guide.i++; guide.seen = false;
   guide.rest = what === it.kind && guide.did % REST_EVERY === 0 && guide.i < guide.items.length;
@@ -2005,7 +2066,7 @@ function guideMark(what){                 // what = the change that was made, "g
 function guideBack(){
   if (guide.rest){ guide.rest = false; }
   const it = guide.items[--guide.i];
-  if (it.was){ forgetApplied(S, it.id, it.was); if (it.was === it.kind) guide.did--; it.was = ""; }
+  if (it.was){ if (Object.keys(it.before).length) S.applied[it.id] = it.before; else delete S.applied[it.id]; if (it.was === it.kind) guide.did--; it.was = ""; }
   guide.seen = true; touched(); drawGuide();
 }
 function drawGuide(){
@@ -2033,8 +2094,10 @@ function copyTierCSV(t){
     const e = S.byId.get(id);
     rows.push([e.username, e.displayName, e.href, S.rankOf(t.key, id) || ""].map(csvEscape).join(","));
   }
-  navigator.clipboard.writeText(rows.join("\r\n")).then(() => toast(t.name + " copied as CSV."), () => toast("Clipboard blocked — use Download instead."));
+  copy(rows.join("\r\n"), t.name + " copied as CSV.");
 }
+/* a page on plain http has no clipboard at all, and a browser can always refuse */
+async function copy(text, done){ try { await navigator.clipboard.writeText(text); toast(done); } catch (e){ toast("Clipboard blocked — use Download instead."); } }
 function download(name, text, type){
   const blob = new Blob([text], { type: type || "text/plain" });
   const url = URL.createObjectURL(blob);
@@ -2044,17 +2107,20 @@ function download(name, text, type){
 }
 onClick("#dlcsv", () => download("winnow-" + S.mode + ".csv", exportCSV(S), "text/csv"));
 onClick("#dljson", () => download("winnow-" + S.mode + ".json", exportJSON(S), "application/json"));
-onClick("#copyjson", () => navigator.clipboard.writeText(exportJSON(S)).then(() => toast("JSON copied."), () => toast("Clipboard blocked — use Download.")));
+onClick("#copyjson", () => copy(exportJSON(S), "JSON copied."));
 onClick("#savebtn", async () => {
   const old = await savedBefore(); if (old && !confirm("This replaces the session you saved on " + old + ". Save anyway?")) return;
-  await startSaving(); renderSaveState(); toast("Saved on this device."); });
+  if (await startSaving()) toast("Saved on this device."); });
 onClick("#wipebtn", async () => {
-  await store.del("session:personal"); await store.del("session:professional");
-  saveConsent = false; renderSaveState(); toast("All saved Winnow data wiped from this device.");
+  saveConsent = false;                                  // first, so nothing saves itself again while this runs
+  const a = await store.del("session:personal"), b = await store.del("session:professional");
+  try { localStorage.removeItem("wnui:onboarded"); } catch (e){}
+  renderSaveState(); toast(a && b ? "All saved Winnow data wiped from this device." : NOT_GONE);
 });
 onClick("#newbtn", async () => {
-  if (dirty && !saveConsent && !confirm("Start over? This in-memory session isn't saved.")) return;
-  await persistNow(); saveConsent = dirty = false;      // save the last change, then stop: what comes next must not replace it
+  const saved = await persistNow();                     // the last change first: what comes next must not replace it
+  if (dirty && !saved && !confirm("Start over? This in-memory session isn't saved.")) return;
+  saveConsent = dirty = false; hideToast();
   imported = []; S = new SessionEngine(); $("#importlog").innerHTML = ""; refreshStartState();
   show("screen-landing"); checkResume();
 });
@@ -2103,7 +2169,11 @@ function makeReorderList(listEl, ids, opts){
                         "aria-label": "Move " + label(id) + " to position", placeholder: idx + 1,
                         onkeydown: (e) => { if (e.key === "Enter"){ moveTo(id, parseInt(e.target.value, 10)); e.target.value = ""; } } }),
           opts.removable ? el("button", { class: "quiet", "aria-label": "Remove " + label(id),
-                        onclick: () => { order = order.filter(x => x !== id); if (opts.onRemove) opts.onRemove(id); render(); } }, "✕") : null));
+                        onclick: () => {
+                          const at = order.indexOf(id); order = order.filter(x => x !== id); if (grabbed === id) grabbed = null;
+                          render(); if (order.length) focusHandle(order[Math.min(at, order.length - 1)]);
+                          announce(label(id) + " taken out."); if (opts.onRemove) opts.onRemove(id);
+                        } }, "✕") : null));
       attachRowDrag(liEl, id);
       liEl.querySelector(".handle").addEventListener("keydown", (e) => keyHandle(e, id));
       liEl.querySelector(".handle").addEventListener("click", (e) => { /* click = grab toggle for switch users */ toggleGrab(id); });
@@ -2157,6 +2227,7 @@ function makeReorderList(listEl, ids, opts){
   /* pointer drag. Every move redraws the rows, so listen on the document: it outlives them. */
   function attachRowDrag(liEl, id){
     liEl.querySelector(".handle").addEventListener("pointerdown", (e) => {
+      if (e.button) return;
       e.preventDefault();
       let moved = false;
       const mark = () => { const li = listEl.querySelector('li[data-id="' + CSS.escape(id) + '"]'); if (li) li.classList.add("dragging"); };
@@ -2181,7 +2252,7 @@ function makeReorderList(listEl, ids, opts){
     });
   }
   render();
-  return { get: () => order.slice(), set: (ids2) => { order = ids2.slice(); render(); }, render };
+  return { get: () => order.slice(), set: (ids2) => { order = ids2.slice(); grabbed = preGrabOrder = null; render(); }, render };
 }
 
 /* ---------- reorder screen (small/mid tiers) ---------- */
@@ -2191,10 +2262,7 @@ function openReorder(ids, tierKey){
   const t = S.tierByKey(tierKey);
   $("#reohead").textContent = "Order “" + t.name + "”";
   $("#reosub").textContent = ids.length + " people · #1 = closest. Optional, private, reversible.";
-  const existing = S.rankings[tierKey];
-  const startOrder = existing && existing.orderedIds.length === ids.length ? existing.orderedIds.slice()
-                    : (existing ? existing.orderedIds.concat(ids.filter(id => !existing.orderedIds.includes(id))) : ids);
-  reorderCtrl = makeReorderList($("#reolist"), startOrder, {});
+  reorderCtrl = makeReorderList($("#reolist"), ids, {});      // tierMembers already puts the ranked ones first, in order
   $("#reodone").onclick = () => {
     S.setRanking(tierKey, reorderCtrl.get(), "drag");
     touched();
@@ -2205,13 +2273,14 @@ function openReorder(ids, tierKey){
 }
 
 /* ---------- duel screen (FR-23) ---------- */
-let duel = null, duelTier = null;
-function openDuel(ids, tierKey){
-  duelTier = tierKey; 
+let duel = null, duelTier = null, duelOld = null;      // duelOld = an unfinished run that a new one replaces. Cancel brings it back
+/* from = what S.duelsLeft gave back, to carry on. Without it a new run starts, in random order. */
+function openDuel(ids, tierKey, from){
+  duelTier = tierKey; duelOld = from ? null : S.duels[tierKey] || null;
   const shuffled = ids.slice();
   const rng = mulberry32(Date.now() >>> 0);
-  for (let i = shuffled.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
-  duel = new DuelRun(shuffled);
+  if (!from) for (let i = shuffled.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+  duel = new DuelRun(shuffled, from);
   show("screen-duel");
   renderDuel();
 }
@@ -2229,61 +2298,59 @@ function renderDuel(){
   a.textContent = duelLabel(leftId); b.textContent = duelLabel(rightId);
   a.onclick = () => answerDuel(leftId === pair.candidate);
   b.onclick = () => answerDuel(rightId === pair.candidate);
-  const est = duel.estimateRemaining();
-  $("#duelprog").textContent = duel.placed + " of " + duel.n + " placed · " + duel.comparisons + " choices made · ~" + est + " to go (at most " + (duel.worstBound() - duel.comparisons) + ")";
+  $("#duelprog").textContent = duel.placed + " of " + duel.n + " placed · " + duel.comparisons + (duel.comparisons === 1 ? " choice" : " choices") + " made · ~" + duel.estimateRemaining() + " to go (at most " + duel.worstRemaining() + ")";
   $("#duelbar").style.width = (100 * duel.placed / duel.n) + "%";
   $("#duelhead").textContent = "Who's closer? — " + t.name;
 }
-function answerDuel(candidateWins){
-  duel.answer(candidateWins);
-  dirty = true;
-  renderDuel();
-}
+function answerDuel(candidateWins){ duel.answer(candidateWins); keepDuel(); }
+/* every choice goes into the session, so a run survives a reload when saving is on */
+function putDuel(key, run){ if (run) S.duels[key] = run; else delete S.duels[key]; touched(); }
+function keepDuel(){ const now = duel.state(); putDuel(duelTier, now.placed > 1 ? now : duelOld); renderDuel(); }
 document.addEventListener("keydown", (e) => {
-  if (!$("#screen-duel").classList.contains("active") || !duel) return;
-  if (e.repeat) return;
+  if (!$("#screen-duel").classList.contains("active") || !duel || openModal) return;
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;      // Alt+← is the browser's Back
   if (e.key === "ArrowLeft"){ e.preventDefault(); $("#duel-a").click(); }
   else if (e.key === "ArrowRight"){ e.preventDefault(); $("#duel-b").click(); }
   else if (e.key === "z" || e.key === "Z"){ e.preventDefault(); $("#duelundo").click(); }
 });
-onClick("#duelundo", () => { if (duel && duel.undo()) renderDuel(); else toast("No choice to undo."); });
+onClick("#duelundo", () => { if (duel && duel.undo()) keepDuel(); else toast("No choice to undo."); });
 onClick("#duelstop", () => commitDuel(false));
-onClick("#duelcancel", () => { duel = null; renderResults(); });
+onClick("#duelcancel", () => {
+  const key = duelTier, now = duel.state(); duel = null; putDuel(key, duelOld); renderResults();
+  if (now.placed > 1) toast("Duels discarded.", () => { putDuel(key, now); drawResults(); });
+});
 function commitDuel(complete){
-  const t = S.tierByKey(duelTier);
+  const t = S.tierByKey(duelTier), key = duelTier, before = S.rankings[key], n = duel.comparisons;
   const committed = duel.committed();
-  if (committed.length >= (complete ? 2 : 1)){
-    S.setRanking(duelTier, committed, complete ? "duel" : "duel-partial");
-    toast(complete ? "“" + t.name + "” fully ordered in " + duel.comparisons + " choices."
-                   : "Kept a valid partial order of " + committed.length + " — everyone else stays unranked.");
-  }
-  touched();
+  if (committed.length >= 2){                   // one person isn't an order
+    S.setRanking(key, committed, complete ? "duel" : "duel-partial"); touched();
+    toast(complete ? "“" + t.name + "” fully ordered" + (n ? " in " + n + (n === 1 ? " choice" : " choices") : "") + "."
+                   : "Kept a valid partial order of " + committed.length + " — everyone else stays unranked. You can carry on later.",
+      before ? () => { S.setRanking(key, before.orderedIds, before.method); touched(); drawResults(); } : undefined);
+  } else { putDuel(key, duelOld); toast("Nobody was placed yet, so there's nothing to keep."); }
   duel = null;
   renderResults();
 }
 
 /* ---------- top-K screen (FR-24) ---------- */
-let topkState = null;
 function openTopK(ids, tierKey){
   const t = S.tierByKey(tierKey);
   const n = ids.length;
   show("screen-topk");
   $("#topkhead").textContent = "Top picks in “" + t.name + "” (" + n + " people)";
-  $("#kval").value = RANK_THRESHOLDS.topKDefault;
-  const existing = S.rankings[tierKey];
-  topkState = { tierKey, all: ids.slice(), picked: existing ? existing.orderedIds.slice() : [] };
-  const pickedCtrl = makeReorderList($("#picked"), topkState.picked, {
-    removable: true,
-    onChange: (o) => { topkState.picked = o; },
-    onRemove: (id) => { topkState.picked = topkState.picked.filter(x => x !== id); renderPool(); }
-  });
-  topkState.ctrl = pickedCtrl;
+  const was = S.rankedIds(tierKey), kval = $("#kval"), limit = () => clamp(Math.floor(kval.value) || RANK_THRESHOLDS.topKDefault, 1, n);
+  kval.max = n; kval.value = Math.max(RANK_THRESHOLDS.topKDefault, was.length); kval.value = limit();
+  const ctrl = makeReorderList($("#picked"), was, { removable: true, onRemove: renderPool });
+  kval.onchange = () => {
+    kval.value = limit(); const over = ctrl.get().length - limit();
+    if (over > 0) toast("Only the first " + limit() + " will be saved. That leaves out the last " + over + ".");
+  };
   function renderPool(){
     const q = ($("#poolfilter").value || "").toLowerCase();
-    const pool = $("#pool"); pool.innerHTML = "";
-    const pickedSet = new Set(topkState.picked);
+    const pool = $("#pool"), at = [...pool.querySelectorAll("button")].indexOf(document.activeElement); pool.innerHTML = "";
+    const pickedSet = new Set(ctrl.get());
     let shown = 0;
-    for (const id of topkState.all){
+    for (const id of ids){
       if (pickedSet.has(id)) continue;
       const e = S.byId.get(id);
       const lbl = ("@" + e.username + " " + e.displayName).toLowerCase();
@@ -2292,21 +2359,22 @@ function openTopK(ids, tierKey){
       pool.append(el("li", null,
         el("span", { class: "grow" }, nameOf(e) + (e.displayName && e.displayName !== nameOf(e) ? " — " + e.displayName : "")),
         el("button", { "aria-label": "Pick " + nameOf(e), onclick: () => {
-          topkState.picked = topkState.picked.concat([id]);
-          topkState.ctrl.set(topkState.picked);
+          if (ctrl.get().length >= limit()){ toast("That's your top " + limit() + ". Take someone out, or raise the number."); return; }
+          ctrl.set(ctrl.get().concat([id])); announce(nameOf(e) + " picked, number " + ctrl.get().length + ".");
           renderPool();
         } }, "＋ pick")));
     }
     if (!shown && !q) pool.append(el("li", { class: "muted small" }, "everyone's picked"));
+    const left = pool.querySelectorAll("button"); if (at >= 0 && left.length) left[Math.min(at, left.length - 1)].focus();      // the list was redrawn under the keyboard
   }
   $("#poolfilter").oninput = renderPool;
   renderPool();
   $("#topkdone").onclick = () => {
-    const picked = topkState.ctrl.get();
+    const picked = ctrl.get().slice(0, limit());
     if (!picked.length){ toast("Nothing picked — tier stays unranked, which is fine."); renderResults(); return; }
     S.setRanking(tierKey, picked, "topk");
     touched();
-    toast("Top " + picked.length + " saved. The other " + (topkState.all.length - picked.length) + " stay comfortably unranked.");
+    toast("Top " + picked.length + " saved. The other " + (n - picked.length) + " stay comfortably unranked.");
     renderResults();
   };
   $("#topkcancel").onclick = () => renderResults();
@@ -2370,7 +2438,7 @@ $("#mxfile").addEventListener("change", async (e) => {
   const file = e.target.files[0], box = $("#mxposts"), read = (d) => new TextDecoder().decode(d); let times = [], why = "No posts found in that file. Try the whole export ZIP.";
   e.target.value = ""; if (!file) return;
   try {
-    if (/\.zip$/i.test(file.name)){ const buf = await file.arrayBuffer(); for (const en of zipEntries(buf)) if (POST_FILE.test(en.name)) times = times.concat(postTimes(en.name, read(await zipExtract(buf, en)))); }
+    if (/\.zip$/i.test(file.name)){ for (const en of await zipEntries(file)) if (POST_FILE.test(en.name)) times = times.concat(postTimes(en.name, read(await zipExtract(file, en)))); }
     else times = postTimes(file.name, await file.text());
   } catch (err){ why = "Couldn't read that file: " + err.message; }
   box.innerHTML = ""; if (!times.length){ box.append(el("p", { class: "err" }, why)); return; }
@@ -2412,6 +2480,8 @@ refreshStartState();
 checkResume();
 maybeOnboard();
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")){
+  const had = navigator.serviceWorker.controller;              // nobody was in charge on a first visit, so that one says nothing
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) toast("Winnow was updated.", () => location.reload(), "Reload"); });
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 </script>

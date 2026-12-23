@@ -1,12 +1,15 @@
 /* Winnow service worker: keeps a copy of the app's own files so it opens offline (FR-14, NFR-3) */
-const CACHE = "winnow-v1.1.0-rc.1";
+const VERSION = "winnow-v1.1.0-rc.1", HERE = new URL(self.registration.scope).pathname;
+/* All the pages on one web address share one set of caches, so the name says which copy of Winnow this belongs to. */
+const CACHE = VERSION + " " + HERE;
 const ASSETS = ["./", "./index.html", "./connect.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) =>
-    Promise.all(keys.filter((k) => k.startsWith("winnow-") && k !== CACHE).map((k) => caches.delete(k)))
+    /* older versions of this copy, and the ones from before names said where they belong */
+    Promise.all(keys.filter((k) => k !== CACHE && k.startsWith("winnow-") && (k.endsWith(" " + HERE) || !k.includes(" "))).map((k) => caches.delete(k)))
   ).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {

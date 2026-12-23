@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 const html = fs.readFileSync(new URL("../connect.html", import.meta.url), "utf8");
 const block = /\/\* ===CONNECT-CORE-START===[\s\S]*?\*\/([\s\S]*?)\/\* ===CONNECT-CORE-END=== \*\//.exec(html);
 export const C = new Function(block[1] + `
-  return { CONNECT_VERSION, clean, htmlToText, waitFor, nextLink, sha256url, newDpopKey, dpopSend, bskyHandle, didDocUrl, bskyClient,
+  return { CONNECT_VERSION, clean, htmlToText, waitFor, nextLink, sha256url, newDpopKey, dpopSend, bskyHandle, didDocUrl, bskyClient, bskyAllows,
            makeBluesky, mastoHandle, makeMastodon, ghLogin, makeGitHub, GH_NEW_TOKEN, BSKY_SCOPE, checkPlan, undoItems, Runner };`)();
 
 const reply = (status, body, headers) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
@@ -105,8 +105,11 @@ export async function connectorTests(ok, section){
     s.sub = "did:plc:zzzzzzzzzzzzzzzzzzzzzzzz"; const g3 = await a.oauthStart();
     ok(await fails(() => a.oauthFinish({ state: g3.state, code: "good", iss: "https://auth.example" }), /different account/) && s.revoked.length === 1 && !a.signedIn, "signing in as someone else stops, and that sign-in is cancelled");
     s.sub = s.ME; let refused = 0;
-    for (const scope of ["atproto", "repo:app.bsky.graph.follow?action=create", ""]){ s.scope = scope; const g = await a.oauthStart(); if (await fails(() => a.oauthFinish({ state: g.state, code: "good", iss: "https://auth.example" }), /didn't give permission/) && !a.signedIn) refused++; }
+    for (const scope of ["atproto", "atproto repo:app.bsky.graph.follow?action=create", ""]){ s.scope = scope; const g = await a.oauthStart(); if (await fails(() => a.oauthFinish({ state: g.state, code: "good", iss: "https://auth.example" }), /didn't give permission/) && !a.signedIn) refused++; }
     ok(refused === 3 && s.revoked.length === 4, "a sign-in that comes back without the permission is refused and cancelled");
+    const F = "repo:app.bsky.graph.follow", both = "action=create&action=delete";
+    ok([F + "?" + both, F, "repo:*", "repo:*?" + both, "repo?collection=app.bsky.graph.follow&" + both, "repo?collection=app.bsky.feed.like&collection=app.bsky.graph.follow&" + both, F + "?action=create " + F + "?action=delete", "transition:generic"].every((x) => C.bskyAllows("atproto " + x))
+      && ![F + "?action=delete", F + "?action=create&action=update", "repo:app.bsky.feed.post", "repo:app.bsky.feed.post?" + both, "rpc:*", "transition:email"].some((x) => C.bskyAllows("atproto " + x)) && !C.bskyAllows(F) && !C.bskyAllows(null), "every way of writing the permission is understood, and half of it isn't enough");
     s.scope = C.BSKY_SCOPE; const g4 = await a.oauthStart(); await a.oauthFinish({ state: g4.state, code: "good", iss: "https://auth.example" });
     ok(a.signedIn && s.badProofs === 0, "signed in; every signature checked out");
 
@@ -118,6 +121,7 @@ export async function connectorTests(ok, section){
     ok((await a.act(Object.assign({}, B, { kind: "follow" }))).status === "done" && s.refreshes === before + 1 && s.created.length === 1, "expired access is renewed mid-run and the change still goes through once");
     ok((await a.act(Object.assign({}, B, { kind: "follow" }))).status === "already", "following twice doesn't make a second record");
     ok((await a.act({ kind: "remove", rid: B.rid })).status === "failed", "removing a follower is refused, since Bluesky can't");
+    ok((await a.act({ kind: "follow", username: B.rid })).status === "already" && await fails(() => a.act({ kind: "follow", username: "nobody.example" }), /can't find this handle/), "someone known only by account number is still found, and a missing handle isn't called deleted");
     ok(await a.signOut() && s.revoked.length === 5 && !a.signedIn, "disconnecting cancels the sign-in at Bluesky");
   }
 
@@ -132,7 +136,9 @@ export async function connectorTests(ok, section){
       ["GET " + B + "accounts/verify_credentials"]: (rq) => rq.headers.get("Authorization") === "Bearer tok" ? reply(200, who("1", "fern")) : rq.headers.get("Authorization") === "Bearer tok-other" ? reply(200, who("7", "moss")) : reply(401, {}),
       ["POST " + B + "accounts/2/unfollow"]: () => st.busy-- > 0 ? reply(429, { error: "Too many" }, { "Retry-After": "90" }) : (st.calls.push("unfollow 2"), reply(200, { following: false })),
       ["POST " + B + "accounts/3/remove_from_followers"]: () => (st.calls.push("remove 3"), reply(200, { followed_by: false })),
-      ["POST " + B + "accounts/3/follow"]: () => reply(200, { following: false, requested: true }),
+      ["POST " + B + "accounts/6/follow"]: () => (st.calls.push("follow 6"), reply(200, { following: false, requested: true })),
+      ["POST " + B + "accounts/6/unfollow"]: () => (st.calls.push("unfollow 6"), reply(200, { following: false })),
+      ["POST " + B + "accounts/7/unfollow"]: () => (st.calls.push("unfollow 7"), reply(200, { following: false })),
       ["POST " + B + "accounts/5/unfollow"]: () => reply(200, { following: true }),
       ["POST " + B + "accounts/4/unfollow"]: () => reply(404, { error: "Record not found" }),
       ["POST " + B + "accounts/4/remove_from_followers"]: () => reply(404, { error: "Not Found" }),
@@ -152,11 +158,15 @@ export async function connectorTests(ok, section){
     await a.oauthFinish({ state: g.state, code: " good " });
     ok(a.signedIn, "signed in as the right account");
     st.busy = 1; let waited = 0;
-    const r = new C.Runner([{ key: "a", kind: "unfollow", rid: "social.example/2", username: "moss@social.example" }, { key: "b", kind: "remove", rid: "social.example/3", username: "wren@else.example" }, { key: "c", kind: "follow", rid: "social.example/3", username: "w" }, { key: "d", kind: "unfollow", rid: "social.example/4", username: "x" }, { key: "e", kind: "remove", rid: "social.example/4", username: "x" }], a, { sleep: async (ms) => { waited += ms; }, now: () => 0 });
-    const how = await r.run();
-    ok(how === "finished" && st.calls.join() === "unfollow 2,remove 3" && waited === 90000 + 4 * 1100, "waits exactly as long as the server asks, and keeps its own pace in between");
+    const r = new C.Runner([{ key: "a", kind: "unfollow", rid: "social.example/2", username: "moss@social.example" }, { key: "b", kind: "remove", rid: "social.example/3", username: "wren@else.example" }, { key: "c", kind: "follow", rid: "social.example/6", username: "w" }, { key: "d", kind: "unfollow", rid: "social.example/4", username: "x" }, { key: "e", kind: "remove", rid: "social.example/4", username: "x" }], a, { sleep: async (ms) => { waited += ms; }, now: () => 0 });
+    let read = 0; await a.prepare(r.items, { onCount: (n) => { read = n; } }); const how = await r.run();
+    ok(read === 2 && how === "finished" && st.calls.join() === "unfollow 2,remove 3,follow 6" && waited === 90000 + 4 * 1100, "waits exactly as long as the server asks, and keeps its own pace in between");
     ok(r.results.map((x) => x.status).join() === "done,done,done,gone,failed" && /approve/.test(r.results[2].why) && /too old/.test(r.results[4].why), "pending requests, vanished accounts and old servers are each told apart");
     ok((await a.act({ kind: "unfollow", rid: "social.example/5", username: "y" })).status === "failed", "a server that says yes but changes nothing isn't believed");
+    const act = async (kind, id) => (await a.act({ kind, rid: "social.example/" + id, username: "z" })).status;
+    ok(await act("follow", 3) === "already" && !st.calls.includes("follow 3"), "someone you follow already isn't followed again, and Undo won't unfollow them");
+    ok(await act("unfollow", 7) === "already" && st.calls.includes("unfollow 7"), "someone you don't follow counts as already done, though a request they haven't answered is taken back");
+    ok(await act("unfollow", 6) === "done" && await act("unfollow", 6) === "already", "a request made in this run can be undone, once");
     let sent = null; a.leave((u, b) => { sent = [u, b.get("token")]; });
     ok(sent && sent[0] === "https://social.example/oauth/revoke" && sent[1] === "tok", "closing the window still cancels the sign-in");
     ok(await a.signOut() && st.revoked === 2, "so does Disconnect");
@@ -191,6 +201,9 @@ export async function connectorTests(ok, section){
 
   section("Connector: plan and runner");
   {
+    const one = [{ key: "k", kind: "unfollow", username: "a" }];
+    ok(C.checkPlan({ platform: "github", session: 17, items: one }).session === 17 && C.checkPlan({ platform: "github", session: "17", items: one }).session === 0, "a plan remembers which list it belongs to, so late results can't land in another one");
+    ok(["constructor", "__proto__", "toString"].every((platform) => C.checkPlan({ platform, items: one }) === null), "odd platform names are refused, not looked up");
     const p = C.checkPlan({ platform: "bluesky", account: { id: "x", handle: "h" }, items: [{ key: "k1", kind: "unfollow", username: "a" }, { key: "k1", kind: "unfollow", username: "a" }, { key: "k2", kind: "remove", username: "b" }, { key: "k3", kind: "delete everything", username: "c" }, null, { key: "k4", kind: "follow" }] });
     ok(p.items.length === 1 && p.items[0].key === "k1", "repeats, unknown actions and anything the platform can't do are dropped");
     ok(C.checkPlan({ platform: "instagram", items: [{ key: "k", kind: "unfollow", username: "a" }] }) === null && C.checkPlan(null) === null, "a plan for a platform it can't reach is refused");
