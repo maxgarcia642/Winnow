@@ -12,7 +12,7 @@
 
 ## Where the app isn't what the documents say
 
-The three Word documents are from before 1.1.0. Where they and a decision record disagree, the record counts.
+The three Word documents and the reference list are from before 1.1.0. Where they and a decision record disagree, the record counts.
 
 | The documents say | Winnow does | Why |
 |---|---|---|
@@ -26,3 +26,7 @@ The three Word documents are from before 1.1.0. Where they and a decision record
 | With reduced motion, cards fade (plan 6.5) | They change at once | Nothing moves at all |
 | 300 demo people (plan 6.8) | 120, as the plan's own Appendix C has it | Enough to try everything, in two minutes |
 | A vCard export, a JSON Schema and Trusted Types are worth adding (guide 15.6 and 18) | Not built | The first two can wait until someone needs them. The third would add little: the policy already refuses every script but Winnow's own. |
+| A type checker, a linter, Lighthouse and signed builds, all on GitHub (reference list, points 1 and 2) | Two test files, plus axe-core | They check the policy, the size, that the main page has no code that goes online, and a whole session. The release notes carry the fingerprint of both pages, so anyone can compare. |
+| An optional confidence score for rankings (reference list, point 4) | Not built | Duels ask about each pair once at most, so there's nothing to work a confidence out from. [ADR-003](adr/ADR-003-duel.md) names a library for it, if someone ever wants one. |
+| Reading Mastodon's and Bluesky's archive files, and a check for look-alike names (reference list, point 5) | Connecting gets both lists. Look-alikes stay two people, and nothing points them out. | Connecting brings more: no archive says who follows you. A warning can wait until someone needs it. |
+| "Save as" through the system's own window (reference list, point 6) | An ordinary download | It works in every browser |
