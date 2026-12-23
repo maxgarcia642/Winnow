@@ -169,15 +169,17 @@ async function sweep(where){
 }
 
 /* Every phone has a font of its own, and the font decides how many lines things take. "mobile" because a phone's scroll bar takes no room.
-   The screen stays that size afterwards. */
-async function smallPhone(what){
-  await cmd("Emulation.setDeviceMetricsOverride", { width: 375, height: 553, deviceScaleFactor: 1, mobile: true }); await see("innerWidth === 375");
-  for (const [font, name] of [["", "this computer's font"], ["Verdana, 'DejaVu Sans', sans-serif", "a wide font"]]){
-    await ev("(() => { document.documentElement.style.setProperty('--font', " + JSON.stringify(font) + "); dispatchEvent(new Event('resize')); scrollTo(0, 0); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))); })()");
-    const below = await ev("[...document.querySelectorAll('#legend button')].filter((b) => b.getBoundingClientRect().bottom > innerHeight).map((b) => b.innerText)");
-    ok(!below.length, "on a small phone " + what + " and all five piles are on the screen together, in " + name, below);
+   The screen stays 375 pixels wide afterwards. */
+async function smallPhones(what){
+  for (const [width, height] of [[360, 640], [375, 553]]){
+    await cmd("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true }); await see("innerWidth === " + width);
+    for (const [font, name] of [["", "this computer's font"], ["Verdana, 'DejaVu Sans', sans-serif", "a wide font"]]){
+      await ev("(() => { document.documentElement.style.setProperty('--font', " + JSON.stringify(font) + "); dispatchEvent(new Event('resize')); scrollTo(0, 0); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))); })()");
+      const below = await ev("[...document.querySelectorAll('#legend button')].filter((b) => b.getBoundingClientRect().bottom > innerHeight).map((b) => b.innerText)");
+      ok(!below.length, "on a phone of " + width + " by " + height + ", " + what + " and all five piles are on the screen together, in " + name, below);
+    }
+    await ev("document.documentElement.style.removeProperty('--font')");
   }
-  await ev("document.documentElement.style.removeProperty('--font')");
 }
 
 try {
@@ -217,7 +219,7 @@ try {
   const edges = await ev("[...document.querySelectorAll('#tierpreview .cell')].map((c) => getComputedStyle(c).borderLeftColor)");
   ok(edges.length === 5 && new Set(edges).size === 5, "five piles, each with its own colour", edges);
   await click("#startbtn"); await showing("triage"); await sweep("Cards");
-  await smallPhone("the card");
+  await smallPhones("the card");
   /* there the card fills the screen's width. Hold it to the right, look, and bring it back. */
   const card = await ev("(() => { scrollTo(0, 0); const r = document.querySelector('.tiercard').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height * 0.7 }; })()");
   const hold = (type, by) => cmd("Input.dispatchMouseEvent", { type, x: card.x + by, y: card.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
@@ -320,7 +322,7 @@ try {
   await choose("#presetsel", "dunbar"); await click("#startbtn"); await showing("triage");
   while (!/Fern/.test(await words(".tiercard"))) await next("ArrowRight", "#statbar", "triage");
   await sweep("A card with a link to the profile");
-  await smallPhone("a card with a long name and job"); await cmd("Emulation.clearDeviceMetricsOverride");
+  await smallPhones("a card with a long name and job"); await cmd("Emulation.clearDeviceMetricsOverride");
   ok(requests.slice(from).every((r) => r.url.startsWith(site)), "and nobody was asked about any of them", requests.slice(from));
 
   console.log("\n== A platform nobody can connect to ==");
