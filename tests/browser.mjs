@@ -288,12 +288,13 @@ try {
   tab = connector; await title("Sign in"); await sweep("Connector, sign-in"); await click("#pw"); await type(TOKEN); await click("=Sign in");
   await title("Ready to change"); await sweep("Connector, before");
   ok(!hub.changes.length, "nothing has changed before you say so", hub.changes);
+  const made = (...these) => hub.changes.length === these.length && these.every((c) => hub.changes.includes(c));
   await click("#go"); await title("Done"); await sweep("Connector, after");
-  ok(hub.changes.sort().join() === "follow dov-alder,unfollow ada-moss", "then exactly the two changes you picked are made", hub.changes);
+  ok(made("unfollow ada-moss", "follow dov-alder"), "then exactly the two changes you picked are made", hub.changes);
   const kept = await ev("JSON.stringify([document.documentElement.outerHTML, { ...localStorage }, { ...sessionStorage }, document.cookie])");
   ok(kept.length > 1000 && !kept.includes(TOKEN), "the sign-in is neither on the page nor in the browser's storage");
   hub.changes = []; await click("=Undo 2 changes"); await title("Undone");
-  ok(hub.changes.sort().join() === "follow ada-moss,unfollow dov-alder", "and both are taken back again", hub.changes);
+  ok(made("follow ada-moss", "unfollow dov-alder"), "and both are taken back again", hub.changes);
   await click("=Disconnect and close").catch(() => {});      // it can be gone before it answers
   await until("the connector to close", () => !sessions.has(connector)); tab = home;
   const asks = requests.slice(from).filter((r) => !r.url.startsWith(site));
