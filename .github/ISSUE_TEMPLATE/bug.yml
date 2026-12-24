@@ -1,0 +1,39 @@
+name: Something doesn't work
+description: Winnow did something wrong, or didn't do something it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please change real usernames before you post**, in screenshots too. Never paste a password, an app password or a token.
+        If the problem is an export that won't load, the other form gets you there faster.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: Step by step. Does it also happen with the demo people?
+      placeholder: |
+        1. Tried the demo
+        2. Sorted three people
+        3. Pressed Z
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Which browser, on what?
+      placeholder: Safari 26 on an iPhone 15, with VoiceOver
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version of Winnow?
+      description: It's in the last line of the start screen.
+      placeholder: 1.1.0-rc.1, opened from my computer
