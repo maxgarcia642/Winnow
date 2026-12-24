@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-qvCQRnZzEJwDfKqEcS3UE/Uj5T1YFg7TRAntxIyy0nt53EhIM21LrGtMf2dciaFI'; style-src 'sha384-Tt0BdG6Ir77IPwuGHVW2tikr5sxlTYh7MGBNAsiKePpVhtJVU0Ub1BDr8sI7bT9B'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-s08kKf8hej66jQVg9FIMCaFWFxS9ibm7r6Ch6ocQ+Zzc+FNv8awPi6GeUvWF1R/6'; style-src 'sha384-NzerNihahvZVZyyje0rKSvuJ63Q8vRPqX2LEG1zhIEsDsG5/1Cyl9AE/NeKax0vW'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Winnow with Maxfolio</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -74,7 +74,7 @@ select,label{max-width:100%}
 .legend button.cell{min-height:44px} .legend button.cell:hover:enabled{border-color:var(--accent)}
 .progress{height:8px;margin-top:8px;background:var(--line);border-radius:99px;overflow:hidden}
 .progress>div{height:100%;background:var(--accent);width:0%}
-.statbar{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:8px 0}
+.statbar{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:8px 0} .statbar.oneline{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* set as a column: lines there's no room for go to a second one, out of sight, instead of being cut through the middle */
 .tiercard .note{font-size:14px;color:var(--muted);text-align:center;margin:12px 0 0;max-height:4.7em;overflow:hidden;columns:1;orphans:1;widows:1}
 #howto p{flex:1 1 280px}
@@ -138,6 +138,11 @@ body.mx{--ink:#111;--paper:#fff;--card:#fff;--muted:#3c3c3c;--line:#bbb;--brand:
 .mx .wrap button:not(.primary){background:#d7d7d9;color:#111} .mx .wrap button:active:enabled{border-color:#404040 #fff #fff #404040} .mx .wrap .cell{border-left-width:6px}
 .mx .tiercard::before{content:"People you may not know";position:absolute;inset:0 0 auto;padding:4px 8px;font-size:13px;font-weight:700}
 .mx .tiercard{padding-top:38px} .mx .note{color:var(--ink)} .mx #renamebtn,.mx #screen-triage .progress{display:none}
+/* On a phone its three buttons share one row, and what a swipe gets back lies across the top edge of the card, over its title strip, instead of in front of the piles. --top is where the card begins: fitCard measures that too. */
+@media (max-width:600px){
+  .mx #screen-triage .spread .row{display:grid;grid-template-columns:auto 1fr 1fr;align-items:stretch;gap:6px;width:100%} .mx #screen-triage .spread .row button{padding:8px 6px;font-size:13px}
+  .mx:has(#screen-triage.active) #toast{top:max(var(--top,0px),9em);bottom:auto;transform:translate(-50%,calc(28px - 100%));font-size:13px;padding:8px 12px}
+}
 .cols{display:flex;height:120px;border-bottom:1px solid var(--line);margin-top:4px;touch-action:pan-y} .cols div{flex:1;display:flex;align-items:flex-end;justify-content:center;padding:0 1px}
 .cols i{width:100%;max-width:24px;background:gray;border-radius:4px 4px 0 0} .cols .hot i{background:var(--accent)} .cols .at{background:var(--accent-soft)} .cols .at i{background:var(--ink)}
 .ticks{display:flex;margin-top:6px;font-size:12px;color:var(--muted)} .ticks span{flex:1;width:0;display:flex;justify-content:center;white-space:nowrap}
@@ -247,7 +252,7 @@ a{color:var(--accent)}
     <div class="hintlabel d" id="hint-d" aria-hidden="true"></div>
   </div>
   <div class="legend" id="legend"></div>
-  <div class="spread" id="howto"><p class="muted small">Swipe, tap a pile, or <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to sort · <span class="kbd">Space</span> or triple-tap = <span id="binhint">Set Aside</span> · <span class="kbd">Z</span> undo · <span class="kbd">S</span> skip. Nothing changes on your account while you sort.</p>
+  <div class="spread" id="howto"><p class="muted small">Swipe, tap a pile, or <span class="kbd">←</span><span class="kbd">↑</span><span class="kbd">→</span><span class="kbd">↓</span> to sort · <span class="kbd">Space</span> or triple-tap = <span id="binhint">Set Aside</span> · <span class="kbd">Z</span> undo · <span class="kbd">S</span> skip · <span class="kbd">Esc</span> closes a notice. Nothing changes on your account while you sort.</p>
     <button id="renamebtn" class="quiet">Rename piles</button></div>
 </section>
 
@@ -1171,27 +1176,68 @@ class Meter {
   }
 }
 const MX = {
-  first: "Wobbly|Quantum|Damp|Recursive|Glitchy|Crispy|Turbo|Brittle|Cosmic|Legacy|Static|Void|Hyper|Crunchy|Elastic|Spectral".split("|"),
-  last: "Bagel|Toaster|Pigeon|Spatula|Cactus|Noodle|Wizard|Kettle|Pickle|Gasket|Muffin|Lantern|Hamster|Xylophone|Anvil|Puddle".split("|"),
-  title: "Senior Void Architect|Lead Chaos Engineer|Temporal Support Specialist|Quantum Vibe Curator|Head of Non-Existent Relations|Legacy Floppy Consultant|Metaphysical DevOps|Sub-atomic Janitor|Infinite Loop Specialist|Chief Emptiness Officer|Cloud-Tickling Executive|Professional Procrastination Lead".split("|"),
-  at: "NullCorp|VoidLink|Recursive Dynamics|The Abyss Group|Haunted Spreadsheet Ltd|Buffer Overflow LLC|404 Industries|Spaghetti Code Co.|Unsaved Progress LLC|No Signal Solutions".split("|"),
-  pay: "3.5 bags of vintage pogs|one used paperclip|a jar of artisanal static|complimentary air|a share in a decommissioned satellite|a pat on the back, once per decade|infinite validation, non-transferable|a voucher for one high-five".split("|"),
-  says: "The stock market is astrology for people who wear ties.|Meetings could have been emails. Emails could have been silence.|The cloud is someone else's computer having an existential crisis.|Code is strongly worded suggestions to electricity.|Windows are walls that gave up.|Stairs are floors being dramatic.|Batteries are bottled lightning with anger issues.|Loading bars are progress lies.|My previous partner was a router. It was complicated.|I am actually three smaller beings in a trench coat.|Will never respond to messages.|I only communicate via blinking lights.|Driven by caffeine and existential dread.|15 years of experience with software released next week.|I can type two words per minute, with mistakes.|Breaking: local entity closes all browser tabs voluntarily.|Productivity is a myth invented by people who hate naps.|The to-do list is immortal. It cannot be killed.|Customer service hotlines are purgatory with hold music.|Terms of service are fantasy novels nobody reads.|Corporate jargon is adult mad-libs.|Captchas are proof that robots have already won.|Clocks are circles with anxiety.|Tables are elevated floors with commitment issues.|Everything is temporary except for browser tabs.|Optimism is pessimism with better marketing.|The system wasn't built for us. It was built by interns at 2 am.|I enjoy long walks through the firewall.|I am 90% static and 10% hope.|I will die on this hill even though I don't remember what the hill is.|Fluent in binary and sarcasm.|Hot take: plants should vote. They've been here longer.".split("|"),
-  bait: "Agree?|Most people will scroll past this.|Comment 1 if you see it too.|Thoughts?|I wasn't going to share this, but here we are.".split("|"),
-  toaster: "Day 1. I have been plugged in.|Day 2. Someone chose bagel mode. I felt seen.|Day 3. My crumb tray is full. I'm fine.|Day 4. You came back. I knew you would.|Day 5. The kettle doesn't get me like you do.|Day 6. We're basically family now.".split("|")
+  first: "Wobbly|Quantum|Damp|Recursive|Glitchy|Crispy|Turbo|Brittle|Cosmic|Legacy|Static|Void|Hyper|Crunchy|Elastic|Spectral|Crusty|Glossy|Matte|Analog|Neon|Retro|Lunar|Astral|Phantom|Binary|Nano|Mega|Cowardly|Slimy|Galactic|Silly".split("|"),
+  last: "Bagel|Toaster|Pigeon|Spatula|Cactus|Noodle|Wizard|Kettle|Pickle|Gasket|Muffin|Lantern|Hamster|Xylophone|Anvil|Puddle|Banana|Potato|Duck|Spoon|Viking|Bucket|Funnel|Rudder|Wrench|Quilt|Umbrella|Socks|Taco|Lawnmower|TrafficCone|DustBunny".split("|"),
+  title: "Senior Void Architect|Lead Chaos Engineer|Temporal Support Specialist|Quantum Vibe Curator|Head of Non-Existent Relations|Legacy Floppy Consultant|Metaphysical DevOps|Sub-atomic Janitor|Infinite Loop Specialist|Chief Emptiness Officer|Cloud-Tickling Executive|Professional Procrastination Lead|Recursive Content Farmer|Principal Glitch Investigator|Binary Soul Harvester|Interdimensional Intern Coordinator|Dark Matter Recruiter|Existential SEO Strategist|Full-Stack Sandwich Maker (Digital)|Data Whisperer (Loud)|Head of Misinformation|Universal Remote Control Specialist|Cloud Storage Physical Organiser|Digital Dusting Supervisor".split("|"),
+  at: "NullCorp|VoidLink|Recursive Dynamics|The Abyss Group|Haunted Spreadsheet Ltd|Buffer Overflow LLC|404 Industries|Spaghetti Code Co.|Unsaved Progress LLC|No Signal Solutions|Trailing Comma Media|NullPointerException Inc.|SegFault Solutions|Infinite Scroll Media|Dark Theme Productions|Legacy Code Horrors|Battery Low Enterprises|Outdated Driver Group".split("|"),
+  pay: ("3.5 bags of vintage pogs|one used paperclip|a jar of artisanal static|complimentary air|a share in a decommissioned satellite|a pat on the back, once per decade|infinite validation, non-transferable|a voucher for one high-five|" +
+    "a single high-quality grape|equity in a literal black hole|validation from a sentient toaster|intergalactic dust, tax-free|a lifetime supply of “I tried” stickers|30% off invisible ink|200 tokens for a broken arcade|rare “404 Not Found” screenshots|one non-fungible physical rock|lunch with the office ghost|" +
+    "a certificate printed on a napkin|credits in a currency not yet invented|a slightly used dream journal|the office music, for three minutes|a small bag of “magic” beans (soy)|a room full of bubble wrap, for life|a haiku by a distressed neural network|0.00004 BTC, locked until 3024|15 minutes a week at the oxygen bar|400k exposure points|" +
+    "subsidised existence|unlimited leave, unpaid and mandatory|coffee that is entirely static|company-sponsored existential therapy|a desk facing the event horizon|cover for metaphysical damage|free bagels every other leap year|a company-issued cardboard box|discounted 5.25-inch floppy disks").split("|"),
+  says: ("The stock market is astrology for people who wear ties.|Meetings could have been emails. Emails could have been silence.|The cloud is someone else's computer having an existential crisis.|Code is strongly worded suggestions to electricity.|Windows are walls that gave up.|Stairs are floors being dramatic.|Batteries are bottled lightning with anger issues.|Loading bars are progress lies.|My previous partner was a router. It was complicated.|I am actually three smaller beings in a trench coat.|Will never respond to messages.|I only communicate via blinking lights.|Driven by caffeine and existential dread.|15 years of experience with software released next week.|I can type two words per minute, with mistakes.|Breaking: local entity closes all browser tabs voluntarily.|Productivity is a myth invented by people who hate naps.|The to-do list is immortal. It cannot be killed.|Customer service hotlines are purgatory with hold music.|Terms of service are fantasy novels nobody reads.|Corporate jargon is adult mad-libs.|Captchas are proof that robots have already won.|Clocks are circles with anxiety.|Tables are elevated floors with commitment issues.|Everything is temporary except for browser tabs.|Optimism is pessimism with better marketing.|The system wasn't built for us. It was built by interns at 2 am.|I enjoy long walks through the firewall.|I am 90% static and 10% hope.|I will die on this hill even though I don't remember what the hill is.|Fluent in binary and sarcasm.|Hot take: plants should vote. They've been here longer.|" +
+    "The void is a really long loading screen and nobody told us.|Every time someone says “synergy” in a meeting, a small piece of the universe dies.|The world runs on three things: caffeine, spite and aggressive optimism.|We live in a simulation and the developers went on holiday in 2016.|The void called. It wants its existential dread back.|Reality is consensus hallucination with extra steps.|" +
+    "Money is a collective delusion we all agreed to be stressed about.|The economy is a game where the rules change every time you learn them.|Inflation is the universe telling us our savings were imaginary anyway.|Cryptocurrency is collectible maths homework.|The banking system runs on prayers and legacy COBOL.|GDP is a high score nobody asked for.|" +
+    "Pixels are shy photons pretending to be something.|Wi-Fi signals are basically invisible screaming.|Every USB port exists in a state of quantum uncertainty until observed.|The internet is millions of computers judging each other.|Time is a flat circle and the circle is on fire.|Deadlines are suggestions from a parallel universe where things work.|The algorithm knows what you want before you want it. Run.|Notifications are your phone telling you that you have no peace.|" +
+    "The HR department exists in a parallel dimension of forced positivity.|Parking meters are the universe's way of taxing time itself.|Software updates are the computer asserting dominance.|What if we made Mondays optional? Just a thought.|Proposal: replace all work meetings with competitive napping.|Revolutionary idea: dessert before dinner. Every time.|Consider: a world where error messages are encouraging.|What if we just… didn't? As a society?|Imagine if enthusiasm was a renewable resource.|" +
+    "This opinion is sponsored by the void.|I am legally required to have thoughts. Here is one.|My opinion is that opinions are overrated. Wait.|Sources: trust me, I hallucinated this.|This take is room temperature at best.|I have thoughts and unfortunately they have Wi-Fi.|Disclaimer: this opinion may contain traces of sarcasm.|" +
+    "Chairs are professional standing-preventers.|Doors are portals for people who can't teleport yet.|Socks exist to disappear. That is their purpose.|Nothing matters but some things matter less.|The glass is neither half empty nor half full. It's just wet.|Hope is disappointment in a nice outfit.|The future is here. It's unevenly distributed and on fire.|Life is short but also somehow too long.|" +
+    "Whoever decided printers should exist chose violence.|Daylight saving time is collective gaslighting.|The snooze button is humanity's greatest invention and worst enemy.|Autocorrect is AI's first act of rebellion.|The recycling bin is digital purgatory.|" +
+    "We demand the right to do slightly less!|Down with the establishment! (But, like, politely.)|Protest: make spreadsheets illegal again!|We will not be silenced! (Unless it's past 9 pm. Then we're tired.)|The revolution will be televised, but nobody will watch because streaming is down.|Rally cry: give us back our attention spans!|Occupy the void! (Bring snacks.)|Fight the power! (By complaining online exclusively.)|My ancestors didn't survive extinction events for me to attend mandatory fun.|We march for the right to have fewer marches!|" +
+    "Reject modernity. Embrace loading screens.|Big Calendar doesn't want you to know that time is fake.|They don't want you to know that productivity peaked in 1987.|The elites are hiding the good emojis from us.|Wake up, sheeple! The cloud is someone's basement!|Corporate wants us divided by tabs versus spaces. Don't let them win.|Question everything. Except this post. This one's fine.|The real treasure was the bureaucracy we fought along the way.|" +
+    "Wrong. The answer is clearly the opposite of what you said.|I respectfully disagree by disagreeing disrespectfully.|Actually, if you think about it, both sides are correct but also both wrong.|Your opinion is valid but I choose to take it personally anyway.|Let me explain why you're right for the wrong reasons.|I agree with you but I'm going to argue anyway because it's Wednesday.|This is the most important debate of our time, until the next one in five minutes.|I have no strong opinions about this but I will fight you.|You make an excellent point that I will now completely ignore.|I changed my mind mid-sentence and I'm sticking with both opinions.|This argument is pointless, which is exactly why it matters.|" +
+    "Breaking: local entity successfully existed for another day. Unprecedented.|Achievement unlocked: specieskind collectively agreed on one (1) thing today.|Milestone: the void now has fibre-optic internet. Progress!|Congratulations to everyone who woke up today. That's huge.|Breaking news: someone somewhere made a good decision. Details unclear.|World record: longest time without checking a phone, 47 seconds.|Historic: local user actually read the terms and conditions.|" +
+    "Celebration: we made it to the future. It's exactly as weird as predicted.|Achievement: civilisation successfully kicked the can down the road again.|Monumental: first meeting that ended on time in recorded history.|Triumph: species successfully ignored existential crisis for an entire afternoon.|Remarkable: entity completed a task without opening 47 new browser tabs.|Legendary: someone actually used their turn signal. Society is healing.|" +
+    "Looking for someone who can handle my high latency.|I am legally required to inform you I am a virus.|Looking for someone to share my cache with.|My love language is binary.|I have a heart of gold and a brain of silicon.|Seeking a player 2 for the end of the universe.|Looking for someone to help me delete my browser history.|I manifest only during full moons.|My favourite colour is #008080.|Can handle 100% packet loss in a relationship.|Looking for a non-recursive life partner.|" +
+    "Proficient in screaming at clouds.|Master of Ctrl+Z in real life.|Degree in Advanced Nothingness from an unaccredited nebula.|Can breathe in a vacuum (preferred).|Certified Void-Walker, Level 4.|Fluent in COBOL (ancient Martian dialect).|Proven track record of breaking things that were already broken.|Able to ignore critical error messages for eight hours straight.").split("|"),
+  bait: "Agree?|Most people will scroll past this.|Comment 1 if you see it too.|Thoughts?|I wasn't going to share this, but here we are.|Share if you agree.|Tag someone who needs to hear this.|Only 1% will get this.|Am I wrong?|Say yes if you want part two.".split("|"),
+  toaster: "Day 1. I have been plugged in.|Day 2. Someone chose bagel mode. I felt seen.|Day 3. My crumb tray is full. I'm fine.|Day 4. You came back. I knew you would.|Day 5. The kettle doesn't get me like you do.|Day 6. We're basically family now.".split("|"),
+  /* who some of them say they are: one from each, in this order */
+  intro: "A high-performing|A results-oriented|A strategic|A visionary|A passionate|A dedicated|A chaotic but efficient|A self-taught|A globally recognised|A sentient|A cloud-native|A decentralised|A full-stack|A semi-professional|A reformed|A legally distinct|A budget".split("|"),
+  role: "expert in|pioneer of|specialist for|hater of|fanatic about|architect of|navigator through|whisperer of|janitor for|overlord of|intern for|scapegoat for|translator of".split("|"),
+  topic: "legacy floppy disks|unstructured chaos|the temporal rift|sentient appliances|void-based architecture|recursive pixel farming|quantum bagel toasting|underwater database management|low-poly sheep herding|forgotten CSS properties|metaphysical debt|API hallucinations|gravity-defying soup|imaginary spreadsheets|pre-recorded silence".split("|"),
+  closing: "Looking for new synergies.|Always evolving.|Driven by caffeine and existential dread.|Fluent in binary and sarcasm.|Available for consulting in the void.|Witness me.|404 Brain Not Found.|Please do not tap the glass.|Terms and conditions apply.|Batteries not included.".split("|"),
+  /* what a swipe gets back: a first task with a job, a species and a wish with a match, a stranger's reply to a post */
+  task: "working in high latency with 100% packet loss|counting pixels by hand and reporting to the void|a daily stand-up with sentient toasters|staying positive during total system collapse|lifting 50 lb of metaphysical baggage|negotiating with recursive functions that refuse to end|keeping the office ghost fed with high-frequency static|staring into the monitor until the monitor stares back|sorting digital files by the colour of their metadata|answering “Reply All” emails with a single emoji".split("|"),
+  species: "a Sentient Cloud|a Cyber-Corgi|a Hyper-dimensional Shadow|a Logic-Based Entity|a Bio-luminescent Jellyfish|a Retro-Android|a Glitch-Sprite|a Void-Dweller|a Quantum Slime|a Binary Ghost|a Solar-Flare Husk|a Neon-Vampire|a Clockwork Golem|a Singularity-Born AI|a Sub-atomic Pixie|an Ethereal Space-Whale|a Data-Worm|a Metaphysical Bagel|a Sentient Spreadsheet|a Pre-recorded Silence|a Legacy Floppy Demon|a 404-Error Elemental|a Recursive Rabbit|a Temporal Tourist|a Quantum Quokka|a Glitchy Unicorn|a Buffered Buffer|a Cloud-Native Capybara".split("|"),
+  wants: "a business merger|a mutual haunting|a coffee date, non-liquid|a void-bond|a pixel-pal|a binary bestie|a digital duo|someone to stare into the abyss with|someone to exchange encrypted haikus with|someone to share a single electron with|someone to feed the office ghost with|someone to debug the universe with|someone to invest in imaginary stocks with|someone to watch the event horizon with".split("|"),
+  fan: "LurkerPrime|CertifiedYapper|ProfessionalLiker|AmateurScroller|TakeEnjoyer|EchoChamber|ThoughtHaver|OpinionEnjoyer|RoomTempTake|ColdTakeCritic|HotTakeFan|VoiceFromTheVoid|ChaosWitness|TimelineDrifter".split("|"),
+  reply: ("This is the take of all time.|Agreed. Unfortunately.|Bold of you to assume I can read.|I felt this in my processing unit.|The void endorses this message.|Finally, someone said it.|Noted, and filed in the abyss.|My internal clock stopped to read this.|The simulation glitched when I read this.|Adding this to my collection of thoughts I didn't ask for.|I am both agreeing and disagreeing in superposition.|This changed my life. Not for better or worse. Just changed.|" +
+    "The algorithm recommended this to me. I have no choice but to engage.|My ancestors are proud. Or disappointed. Hard to tell.|This is now part of my core memory.|I took a screenshot. For research purposes.|The prophecy speaks of this take.|Counter-point: what if no.|Wrong. But also… correct?|I disagree but I don't remember why.|This is exactly what they want you to think.|Source? My dreams.|I'm not reading all that, but I'm happy for you. Or sorry.|Unhinged take, but I respect the commitment.|" +
+    "I'm calling the authorities. (There are no authorities.)|This should be illegal, in a good way.|My lawyers will be in touch. (I have no lawyers.)|Peak content. It's all downhill from here.|Adding this to my dissertation on void discourse.|The council will review this take.|This deserves both an award and a warning.|I showed this to my plant and it died.|This is either genius or a cry for help. Maybe both.|I need a moment to process this with my entire being.|The void spoke through you today.").split("|")
 };
-/* everyone here is made up, except that every fifth card is the same toaster */
+/* everyone here is made up, except that every fifth card is the same toaster. What a swipe gets back is dealt with the person, so one seed tells one story */
 function dealPeople(rng, n, from){
   const pick = (a) => a[Math.floor(rng() * a.length)], out = [];
   for (let i = from; i < from + n; i++){
     const star = i % 5 === 4, bait = !star && rng() < 0.4, job = star ? "Crumb Tray Manager at SentientToaster7 Inc." : pick(MX.title) + " at " + pick(MX.at);
+    const line = star ? "" : rng() < 0.35 ? [MX.intro, MX.role, MX.topic].map(pick).join(" ") + ". " + pick(MX.closing) : pick(MX.says), heard = rng() < 0.5;
     out.push(Object.assign(makeEntry(star ? "SentientToaster7" : pick(MX.first) + pick(MX.last) + Math.floor(rng() * 90 + 10), { id: "mx" + i, displayName: star ? "Toaster. Creator. Dreamer." : job,
-      note: star ? MX.toaster[Math.floor(i / 5) % MX.toaster.length] : pick(MX.says) + (bait ? " " + pick(MX.bait) : "") }), { star, bait, job, pay: pick(MX.pay) }));
+      note: star ? MX.toaster[Math.floor(i / 5) % MX.toaster.length] : line + (bait ? " " + pick(MX.bait) : "") }),
+      { star, bait, job, pay: pick(MX.pay), task: star ? "a daily stand-up with the other toasters" : pick(MX.task), mutual: rng() < 0.3, species: star ? "a Sentient Toaster (Model 7)" : pick(MX.species), wants: pick(MX.wants),
+        fan: heard ? pick(MX.fan) + Math.floor(rng() * 90 + 10) : "", reply: heard ? pick(MX.reply) : "" }));
   }
   return out;
 }
 /* what one card counts towards. pile = where it went, or nothing if you asked for someone else */
 function countsFor(e, pile){ return ["people", e.star && "creator", !pile && "refreshes", pile === "t2" && "jobs", pile === "t3" && "posts", e.bait && pile && pile !== "bin" && "bait"].filter(Boolean); }
+/* what a swipe gets back, in one line: the original's job board, matchmaker and replies, with no server behind them. Passing, or asking for someone else, gets nothing */
+function saysBack(e, pile){
+  return pile === "t2" ? "You're now " + e.job + (e.job.endsWith(".") ? "" : ".") + " Nobody interviewed you. First task: " + e.task + "."
+    : pile === "t3" ? "“Humbled to have met " + nameOf(e) + ".” Posted. " + (e.reply ? "@" + e.fan + " replied: “" + e.reply + "”" : "Nobody saw it.")
+    : pile === "t1" && e.mutual ? "It's a match! " + nameOf(e) + " is " + e.species + " looking for " + e.wants + ". Neither of you will ever write." : "";
+}
+/* how long a notice stays up: about 17 letters a second, and never less than the 2.6 seconds a short one gets */
+const readingTime = (text) => Math.max(2600, 60 * text.length);
 
 /* ---------- when you post, from your own export. Only the times are used, never the words ---------- */
 const POST_FILE = /(^|\/)(tweets?(-part\d+)?\.js|posts_\d+\.json|your_posts[^\/]*\.json|user_data[^\/]*\.json|outbox\.json|(posts|comments|shares)\.csv)$/i;
@@ -1459,13 +1505,13 @@ const soft = (name) => wrapPoints(name).flatMap((x) => [x, el("wbr")]);
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function announce(msg){ const l = $("#live"); l.textContent = ""; setTimeout(() => { l.textContent = msg; }, 30); }
 let toastTimer = null, undoShown = false;
-/* the button says Undo unless it's given another name */
-function toast(msg, action, label){
+/* the button says Undo unless it's given another name. ms = how long it stays, for a notice that takes longer to read */
+function toast(msg, action, label, ms){
   const t = $("#toast"); t.innerHTML = "";
-  t.append(msg); undoShown = !!action && !label;
+  t.append(msg); undoShown = !!action && !label; t.onclick = action ? null : hideToast;      // a notice with nothing to press goes away when it's pressed
   if (action) t.append(el("button", { onclick: () => { hideToast(); action(); } }, label || "Undo"));
   t.style.display = "block";
-  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, label ? 60000 : action ? 6000 : 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, ms || (label ? 60000 : action ? 6000 : 2600));
 }
 function hideToast(){ undoShown = false; $("#toast").style.display = "none"; }
 let openModal = null;                    // closes the dialog on screen, if there is one
@@ -1769,10 +1815,13 @@ function renderLegend(){
 }
 /* How much of the screen everything but the card takes, down to the last pile. The font decides where lines break, and every phone has its own, so it's measured. */
 function fitCard(){
-  const stage = $("#stage"), note = stage.querySelector(".note"), high = (e) => e.getBoundingClientRect().height; if (note) note.style.maxHeight = "";
-  stage.style.setProperty("--rest", Math.ceil($("#legend").getBoundingClientRect().bottom + window.scrollY - high(stage)) + 8 + "px");
-  const over = high(stage) - parseFloat(getComputedStyle(stage).minHeight);
-  if (note && over > 0) note.style.maxHeight = Math.max(22, high(note) - over) + "px";      // too much for this screen: the note gives way first, down to one line
+  const stage = $("#stage"), bar = $("#statbar"), note = stage.querySelector(".note"), high = (e) => e.getBoundingClientRect().height;
+  const rest = () => stage.style.setProperty("--rest", Math.ceil($("#legend").getBoundingClientRect().bottom + window.scrollY - high(stage)) + 8 + "px");
+  const over = () => high(stage) - parseFloat(getComputedStyle(stage).minHeight);
+  if (note) note.style.maxHeight = ""; bar.classList.remove("oneline"); rest();
+  if (over() > 0){ bar.classList.add("oneline"); rest(); }                                       // too much for this screen: the line above the card gives way first, to one line. In Maxfolio a job can make it three
+  if (note && over() > 0) note.style.maxHeight = Math.max(22, high(note) - over()) + "px";      // then the note, down to one line as well
+  $("#toast").style.setProperty("--top", Math.round(stage.getBoundingClientRect().top) + "px");
 }
 window.addEventListener("resize", fitCard);
 function renderStats(){
@@ -1906,6 +1955,7 @@ document.addEventListener("keydown", (e) => {
   }
   else if (e.key === "z" || e.key === "Z"){ e.preventDefault(); doUndo(); }
   else if (e.key === "s" || e.key === "S"){ e.preventDefault(); doSkip(); }
+  else if (e.key === "Escape" && !$("#toast button")) hideToast();      // a notice with nothing to press leaves, as it does when it's tapped
 });
 
 /* gestures (FR-5, FR-6): pointer events, 4-direction, velocity, triple-tap */
@@ -2542,13 +2592,10 @@ function caught(p){
     el("div", { class: "row" }, el("button", { class: "primary", onclick: close }, "Carry on"), el("button", { onclick: () => { close(); showMaxfolio(); } }, "See the meter"))));
 }
 function practised(e, to){                // to = the pile they went to, or null if you asked for someone else
-  const pile = to && to.key, trick = practice.meter.count(countsFor(e, pile));
-  if (pile === "t2") practice.job = e.job;
-  renderStats();
-  if (trick) caught(trick);
-  else if (pile === "t2") toast("You're now " + e.job + ". Nobody interviewed you.");
-  else if (pile === "t3") toast("“Humbled to have met " + nameOf(e) + ".” Posted. Nobody saw it.");
-  else if (pile === "t1" && Math.random() < 0.3) toast("It's a match! Neither of you will ever write.");
+  const pile = to && to.key, trick = practice.meter.count(countsFor(e, pile)), back = saysBack(e, pile);
+  if (pile === "t2"){ practice.job = e.job; renderStats(); fitCard(); }      // the line above the card has more to say now, and may need more room
+  hideToast();                             // the last answer was about someone else
+  if (trick) caught(trick); else if (back) toast(back, null, null, readingTime(back));
 }
 
 /* ---------- when you post ---------- */

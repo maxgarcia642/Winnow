@@ -5,7 +5,7 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 
 **New**
 - **Connect Bluesky, Mastodon or GitHub.** A second window (`connect.html`) loads who you follow and who follows you, and after you've swiped it makes the changes: unfollow, follow back, and remove followers on Mastodon. You see the full list first. You can stop, carry on and undo. Sign-ins are held in memory and forgotten when the window closes.
-- **Maxfolio, behind a switch** ([ADR-005](docs/adr/ADR-005-maxfolio.md)). Flip it in the title bar and practise on people who don't exist, in a parody network that uses eight real tricks and tells you each time one catches you. The Normalcy Meter keeps count. Flip it back and you're where you left off; your own list isn't touched.
+- **Maxfolio, behind a switch** ([ADR-005](docs/adr/ADR-005-maxfolio.md)). Flip it in the title bar and practise on people who don't exist, in a parody network that uses eight real tricks and tells you each time one catches you. The Normalcy Meter keeps count. Most of what its people say comes from the original Maxfolio's lists, and some swipes get an answer: a first task with the job you took, one stranger's reply to a post, a match who will never write. On a phone that answer lies across the top of the next card, never in front of the piles, and a tap or Esc sends it away. Flip it back and you're where you left off; your own list isn't touched.
 - **When do you post?** In Maxfolio, load an export to see the hours and years you post. Only the times are used, never the words.
 - **A new look**, taken from the logo: grey, teal and a title bar, in light and dark, with a new icon. The app is now called "Winnow with Maxfolio".
 - **A guide for everywhere else.** For Instagram, X, TikTok, Threads, LinkedIn, Facebook, YouTube, Reddit and Twitch, Winnow opens each profile, copies the name, says which button to press and keeps count.
@@ -26,7 +26,7 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - In the two-pass rough sweep, → now means keep and ← means set aside, the same way round as the quick sweep.
 - `index.html` still can't go online. Its script and its styles are now allowed by hash instead of `'unsafe-inline'`, so run `node scripts/csp-hash.mjs --write` after editing them.
 - Saving over a different saved session asks first.
-- The test suite now checks the plan's size budget, 150 KB gzipped. Both pages together use 81 KB of it.
+- The test suite now checks the plan's size budget, 150 KB gzipped. Both pages together use 88 KB of it.
 - Long piles show 200 people at a time, with a button for the rest.
 - A second test, `tests/browser.mjs`, goes through a whole session in a real browser and fails if a single request is made. Then it connects a made-up account, checks that only the changes you picked are sent, and loads made-up export files. It also listens to what a screen reader is given to say. GitHub runs both tests on every pull request, plus axe-core's accessibility rules.
 

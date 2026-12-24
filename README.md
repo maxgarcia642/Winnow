@@ -48,6 +48,8 @@ Press Bluesky, Mastodon or GitHub on the start screen. A second window opens.
 
 The switch in the title bar turns Winnow into Maxfolio, a parody of a professional network from an older web. Same cards, same keys, nobody real. Connect, pass, take their job, or post about how humbled you were to meet them.
 
+Most of what they're called, what they say and what they're paid comes from the original Maxfolio's lists: more than 400 lines, some of them shortened. Some swipes get an answer. A job comes with its first task. A post gets one stranger's reply, or nobody sees it. And some of the people you connect with turn out to be a match, who will never write.
+
 It uses eight tricks that real networks use, such as streaks, bait and a list with no end. When one catches you, Maxfolio stops and tells you what it was, how it works, what's fair to say against that, and which research it comes from. After that, every card that plays the same trick says so. The **Normalcy Meter** keeps count. It counts tricks in a parody app; it isn't a diagnosis of anything.
 
 One part is about you. **When do you post?** takes your export from Instagram, X, Facebook, TikTok, LinkedIn, Reddit or Mastodon and shows the hours and years you post. It uses the times, never the words, and keeps nothing.
@@ -108,7 +110,7 @@ If you opt in to saving, your session is stored in this browser's local database
 | ↓ | not sure | tier 4 | post about it |
 | Space | let go | set aside (kept) | pass |
 
-**Z** undoes, **S** skips to the end (in Maxfolio it asks for someone else). In ranking lists: Tab to a ⇅ handle, Space to grab, ↑↓ to move, Space to drop, Esc to cancel, or use a row's ↑ ↓ buttons or its "move to" box. In duels: ← left card, → right card, Z undo. The ? in the title bar explains the rest.
+**Z** undoes, **S** skips to the end (in Maxfolio it asks for someone else), **Esc** closes a notice. In ranking lists: Tab to a ⇅ handle, Space to grab, ↑↓ to move, Space to drop, Esc to cancel, or use a row's ↑ ↓ buttons or its "move to" box. In duels: ← left card, → right card, Z undo. The ? in the title bar explains the rest.
 
 ## Deploy your own
 
@@ -127,9 +129,9 @@ node tests/browser.mjs
 
 Both need nothing but Node.js 22 or newer; the second also needs Chrome, Edge or Chromium. GitHub runs them on every pull request.
 
-**The first** extracts the logic **verbatim from `index.html` and `connect.html`**, so it exercises exactly what ships. It covers the parsers (including malformed-input accounting), the session engine (undo/skip/bin/restore, two-pass, serialize/restore), the ranking mathematics against the documented worst-case table, duel bounds at n=12/30/50, the **anytime-stop consistency property at every possible stop point**, estimate accuracy (±10%), tier-size routing, export fidelity (rank column, tier-then-rank ordering, bin always null), and lossless JSON re-import. Maxfolio's people, its meter and the post times from seven platforms are covered too. The connector runs against make-believe Bluesky, Mastodon and GitHub servers that check signatures, expire sign-ins, ask for pauses and refuse the wrong person.
+**The first** extracts the logic **verbatim from `index.html` and `connect.html`**, so it exercises exactly what ships. It covers the parsers (including malformed-input accounting), the session engine (undo/skip/bin/restore, two-pass, serialize/restore), the ranking mathematics against the documented worst-case table, duel bounds at n=12/30/50, the **anytime-stop consistency property at every possible stop point**, estimate accuracy (±10%), tier-size routing, export fidelity (rank column, tier-then-rank ordering, bin always null), and lossless JSON re-import. Maxfolio's people, what a swipe on them gets back, its meter and the post times from seven platforms are covered too. The connector runs against make-believe Bluesky, Mastodon and GitHub servers that check signatures, expire sign-ins, ask for pauses and refuse the wrong person.
 
-**The second** opens the pages in a real browser, sorts, ranks and exports 120 people, and counts every request on the way, the service worker's included. It fails if there is even one during the session. Then it connects a made-up account, makes two changes and takes them back, with the test itself playing GitHub, and loads files from two exports at once. It also checks that the browser refuses outside requests and foreign scripts, that everything on the screens it comes to has a name a screen reader can say, that a screen reader is told where a person went, who is next and every step of ordering by keyboard, that all the piles fit on two small phones, even under a long name, and that Winnow opens with the server gone. On GitHub, axe-core's accessibility rules run on those screens as well, in light and in dark.
+**The second** opens the pages in a real browser, sorts, ranks and exports 120 people, and counts every request on the way, the service worker's included. It fails if there is even one during the session. Then it connects a made-up account, makes two changes and takes them back, with the test itself playing GitHub, and loads files from two exports at once. It also checks that the browser refuses outside requests and foreign scripts, that everything on the screens it comes to has a name a screen reader can say, that a screen reader is told where a person went, who is next and every step of ordering by keyboard, that all the piles fit on two small phones, even under a long name, that in Maxfolio they fit under the longest card it can deal and what a swipe gets back is in front of none of them, and that Winnow opens with the server gone. On GitHub, axe-core's accessibility rules run on those screens as well, in light and in dark.
 
 Re-check that every repository in the reference list still exists (needs only git, no token):
 

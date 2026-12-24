@@ -27,7 +27,7 @@ const factory = compileFunction(CORE + `
            DuelRun, duelConsistent, RANK_THRESHOLDS, rankMethodsFor, exportCSV, exportJSON, importWinnowJSON,
            safeHref, PLATFORMS, KINDS, verbOf, stepsFor, profileUrl, profileFromUrl, nameOf, wrapPoints, withPlatform, EXPORT_FILE, parseExport, fixMeta,
            peopleFromConnector, relationOf, buildPlan, recordApplied, recordUndone, takeResult, linkFor, makeStore,
-           PATTERNS, Meter, dealPeople, countsFor, POST_FILE, postTimes, postStats };
+           PATTERNS, Meter, MX, dealPeople, countsFor, saysBack, readingTime, POST_FILE, postTimes, postStats };
 `, [], { filename: "index.html", lineOffset: html.slice(0, html.indexOf(CORE)).split("\n").length - 1 });      // so an error names the page's own line
 const W = factory();
 
@@ -720,9 +720,34 @@ section("Maxfolio: made-up people");
   ok(star.length === 12 && star.every(e => e.username === "SentientToaster7" && !e.bait) && new Set(star.slice(0, 6).map(e => e.note)).size === 6 && star[6].note === star[0].note, "every fifth card is the same toaster, with a six-part story");
   const bait = a.filter(e => e.bait).length;
   ok(bait > 8 && bait < 30, "some posts are bait, most aren't (" + bait + " of 60)");
+  const pools = ["first", "last", "title", "at", "pay", "says", "bait", "intro", "role", "topic", "closing", "task", "species", "wants", "fan", "reply"];
+  ok(pools.every(k => W.MX[k].length >= 10 && new Set(W.MX[k]).size === W.MX[k].length && W.MX[k].every(s => s && s === s.trim())) && W.MX.says.length > 120,
+    "every list has ten lines or more and none twice, and there are " + W.MX.says.length + " things to say");
+  const plain = a.filter(e => !e.star), profiles = plain.filter(e => W.MX.intro.some(s => e.note.startsWith(s + " "))).length, lines = new Set(plain.map(e => e.note)).size;
+  ok(profiles > 5 && profiles < 30 && lines > 42, "some say who they are, most say what they think, and hardly anyone says the same (" + profiles + " profiles, " + lines + " different lines from 48 people)");
+  const heard = a.filter(e => e.reply).length, mutual = a.filter(e => e.mutual).length;
+  ok(a.every(e => e.task && e.species && e.wants && !!e.reply === !!e.fan) && heard > 15 && heard < 45 && mutual > 6 && mutual < 32,
+    "each has a first task, a species and a wish; about half would get a reply and a third are a match (" + heard + " and " + mutual + " of 60)");
+  ok(star.every(e => /Toaster/.test(e.species) && /toasters/.test(e.task)), "the toaster stays a toaster, whatever you do with it");
   const s = new W.SessionEngine().init(a.slice(0, 5), W.PRESETS.maxfolio); s.assign("t2"); s.add(more.slice(0, 3));
   ok(s.demo && s.layout === "swipe" && s.remaining() === 7 && s.byId.get("mx60") === more[0] && s.queue.at(-1) === "mx62", "more people can join the back of the queue");
   ok(s.undo() && s.remaining() === 8 && s.current().id === "mx0", "and undo still works after they did");
+}
+
+section("Maxfolio: what a swipe gets back");
+{
+  const p = Object.assign(W.makeEntry("WobblyBagel42"), { job: "Lead Chaos Engineer at NullCorp", task: "counting pixels", mutual: true, species: "an Ethereal Space-Whale", wants: "a mutual haunting", fan: "LurkerPrime42", reply: "Agreed. Unfortunately." });
+  const but = (o) => Object.assign({}, p, o);
+  ok(W.saysBack(p, "t2") === "You're now Lead Chaos Engineer at NullCorp. Nobody interviewed you. First task: counting pixels." && W.saysBack(but({ job: "Sub-atomic Janitor at Spaghetti Code Co." }), "t2").startsWith("You're now Sub-atomic Janitor at Spaghetti Code Co. Nobody"),
+    "a job comes with its first task, and a company that ends in a full stop doesn't get two");
+  ok(W.saysBack(p, "t1") === "It's a match! @WobblyBagel42 is an Ethereal Space-Whale looking for a mutual haunting. Neither of you will ever write." && W.saysBack(but({ mutual: false }), "t1") === "",
+    "a match says what it is and what it's looking for, and a connection that isn't one says nothing");
+  ok(W.saysBack(p, "t3") === "“Humbled to have met @WobblyBagel42.” Posted. @LurkerPrime42 replied: “Agreed. Unfortunately.”" && W.saysBack(but({ fan: "", reply: "" }), "t3") === "“Humbled to have met @WobblyBagel42.” Posted. Nobody saw it.",
+    "a post gets one stranger's reply, or nobody sees it");
+  ok(W.saysBack(p, "bin") === "" && W.saysBack(p, null) === "", "passing, or asking for someone else, gets nothing back");
+  const all = W.dealPeople(W.mulberry32(7), 40, 0).flatMap(e => ["t1", "t2", "t3"].map(k => W.saysBack(e, k)));
+  ok(all.every(s => !/undefined|null|NaN|  |\.\./.test(s)) && all.filter(Boolean).length > 80, "whoever is dealt, no answer has a hole in it (" + all.filter(Boolean).length + " answers from 40 people)");
+  ok(W.readingTime("Nothing to undo.") === 2600 && W.readingTime("x".repeat(150)) === 9000, "a long answer stays up long enough to read: 60 ms a letter, and never under 2.6 seconds");
 }
 
 section("Maxfolio: the Normalcy Meter");

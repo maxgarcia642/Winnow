@@ -181,16 +181,18 @@ async function hears(...parts){
 }
 
 /* Every phone has a font of its own, and the font decides how many lines things take. "mobile" because a phone's scroll bar takes no room.
-   The screen stays 375 pixels wide afterwards. */
-async function smallPhones(what){
+   Maxfolio names its font on the body, so the font is changed there as well. The screen stays 375 pixels wide afterwards.
+   row = buttons that have to stand side by side on each of them, where there are any. */
+async function smallPhones(what, piles, row){
   for (const [width, height] of [[360, 640], [375, 553]]){
     await cmd("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true }); await see("innerWidth === " + width);
     for (const [font, name] of [["", "this computer's font"], ["Verdana, 'DejaVu Sans', sans-serif", "a wide font"]]){
-      await ev("(() => { document.documentElement.style.setProperty('--font', " + JSON.stringify(font) + "); dispatchEvent(new Event('resize')); scrollTo(0, 0); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))); })()");
+      await ev("(() => { for (const e of [document.documentElement, document.body]) e.style.setProperty('--font', " + JSON.stringify(font) + "); dispatchEvent(new Event('resize')); scrollTo(0, 0); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))); })()");
       const below = await ev("[...document.querySelectorAll('#legend button')].filter((b) => b.getBoundingClientRect().bottom > innerHeight).map((b) => b.innerText)");
-      ok(!below.length, "on a phone of " + width + " by " + height + ", " + what + " and all five piles are on the screen together, in " + name, below);
+      ok(!below.length, "on a phone of " + width + " by " + height + ", " + what + " and " + (piles || "all five piles") + " are on the screen together, in " + name, below);
+      if (row) ok(await ev("(() => { const b = [...document.querySelectorAll(" + JSON.stringify(row) + ")].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect()); return b.length > 1 && b.every((x) => x.top < b[0].bottom); })()"), "and the buttons above the card share one row there");
     }
-    await ev("document.documentElement.style.removeProperty('--font')");
+    await ev("for (const e of [document.documentElement, document.body]) e.style.removeProperty('--font')");
   }
 }
 
@@ -288,6 +290,25 @@ try {
 
   await click("#mxswitch"); await showing("maxfolio"); await sweep("Maxfolio");
   await click("#mxdeal"); await showing("triage"); await sweep("Maxfolio card");
+  /* a swipe gets an answer. It's heard, it stays up long enough to read, and it leaves when the next person is passed over */
+  const mine = await ev("(() => { const e = S.current(); return { job: e.job, task: e.task }; })()"), up = () => ev("getComputedStyle(document.querySelector('#toast')).display");
+  await key("ArrowUp"); const answer = await hears("You're now " + mine.job, "Nobody interviewed you. First task: " + mine.task + ".");
+  ok(answer.all, "in Maxfolio a screen reader hears the job you took, and what it starts with", answer.said);
+  ok(await ev("(() => { const s = document.querySelector('#statbar'); return s.innerText.endsWith(" + JSON.stringify("you're now " + mine.job) + ") && s.scrollWidth <= s.clientWidth; })()"), "and the line above the card says whose job it is now, in full where there's room", await words("#statbar"));
+  await pause(2700); ok(await up() === "block", "the answer is still up when a short notice would be gone, because it takes longer to read", await words("#toast"));
+  await key("ArrowLeft"); await see("S.decisions === 2"); ok(await up() === "none", "and it's gone once you pass on the next person, so it never speaks for the wrong one");
+  /* the longest name, job, pay and line there are, labelled as bait, when that job is already yours and the line above the card says so */
+  await ev("(() => { const e = S.current(), long = (a) => a.reduce((x, y) => y.length > x.length ? y : x); e.username = long(MX.first) + long(MX.last) + '88'; practice.job = e.job = e.displayName = long(MX.title) + ' at ' + long(MX.at); e.task = long(MX.task); e.pay = long(MX.pay); e.note = long(MX.says) + ' ' + long(MX.bait); e.bait = true; practice.meter.seen.push('engagement-bait'); renderCard(); })()");
+  await smallPhones("Maxfolio's longest name, job, pay and line", "all four piles", "#screen-triage .spread .row button");
+  /* there, what a swipe gets back lies across the top edge of the card: in front of no pile and no name, however long it is. The line above the card grows with the new job, and the piles stay where they are */
+  await ev("practice.job = ''; renderCard()"); await key("ArrowUp"); await see("S.decisions === 3 && getComputedStyle(document.querySelector('#toast')).display === 'block'");
+  const stands = await ev("(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), t = r('#toast'); return { top: Math.round(t.top), bottom: Math.round(t.bottom), card: Math.round(r('.tiercard').top), name: Math.round(r('.tiercard .uname').top), bar: Math.round(r('.bar').bottom), below: [...document.querySelectorAll('#legend button')].filter((b) => b.getBoundingClientRect().bottom > innerHeight).length, x: t.x + t.width / 2, y: t.y + t.height / 2, said: document.querySelector('#toast').innerText.length }; })()");
+  ok(stands.top >= stands.bar && stands.bottom > stands.card && stands.bottom <= stands.name && !stands.below, "on a phone, what a swipe gets back lies across the top edge of the next card at its longest, clear of the title bar and the name, and every pile is still on the screen", stands);
+  for (const type of ["mousePressed", "mouseReleased"]) await cmd("Input.dispatchMouseEvent", { type, button: "left", clickCount: 1, x: stands.x, y: stands.y });
+  ok(await up() === "none", "and a tap sends it away");
+  await key("ArrowDown"); await see("S.decisions === 4 && getComputedStyle(document.querySelector('#toast')).display === 'block'"); await key("Escape");
+  ok(await up() === "none", "and so does Escape, for anyone who isn't tapping");
+  await cmd("Emulation.clearDeviceMetricsOverride"); await see("innerWidth !== 375");
   await click("#mxswitch"); await showing("results");
   ok(/120/.test(await words("#resstats")), "the list is back after Maxfolio", await words("#resstats"));
   ok(requests.length === from, "not one request in the whole session", requests.slice(from));
