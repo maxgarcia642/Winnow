@@ -131,6 +131,7 @@ async function ev(expression){
 const see = (expression) => until(expression, () => ev(expression).catch(() => false));
 const showing = (id) => see("document.getElementById('screen-" + id + "').matches('.active')");
 const words = (sel) => ev("document.querySelector(" + JSON.stringify(sel) + ").innerText");
+const up = () => ev("getComputedStyle(document.querySelector('#toast')).display");      // "block" while a notice is on the screen
 const look = (scheme) => cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }, { name: "prefers-color-scheme", value: scheme }] });
 async function open(url){ await cmd("Page.navigate", { url }); await pause(100); await see("document.readyState === 'complete' && location.href === " + JSON.stringify(url)); }
 /* the icon and the manifest come a moment after the page: wait for a second of silence */
@@ -143,7 +144,7 @@ async function click(what){
 }
 const type = (text) => cmd("Input.insertText", { text });      // into the box that has the focus
 const choose = (sel, value) => ev("(() => { const s = document.querySelector(" + JSON.stringify(sel) + "); s.value = " + JSON.stringify(value) + "; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
-const CODES = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Escape: 27, Enter: 13, " ": 32 };
+const CODES = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Escape: 27, Enter: 13, " ": 32, z: 90 };
 async function key(k){ for (const type of ["rawKeyDown", "keyUp"]) await cmd("Input.dispatchKeyEvent", { type, key: k, code: k === " " ? "Space" : k, windowsVirtualKeyCode: CODES[k] }); }
 /* a key that should bring up the next card, or the next pair */
 async function next(k, sel, screen){ const was = await words(sel); await key(k); await see("document.querySelector('#screen-" + screen + ".active') === null || document.querySelector(" + JSON.stringify(sel) + ").innerText !== " + JSON.stringify(was)); }
@@ -263,6 +264,11 @@ try {
   for (const [k, ...says] of [[" ", " grabbed. Position 1 of " + n], ["ArrowDown", ", position 2 of " + n], ["Escape", "Move cancelled. ", " back at position 1."]]){ await key(k); steps.push(await hears(after[0], ...says)); }
   ok(steps.every((h) => h.all), "ordering by keyboard: a screen reader hears the grab, the move and the way back", steps.filter((h) => !h.all));
   ok((await ev(names)).join() === after.join(), "and Escape puts everyone back", await ev(names));
+  /* an Escape does one thing. The one that puts a grabbed row back leaves a notice where it is, and the next one closes it */
+  for (const k of [" ", "ArrowDown"]) await key(k);
+  await ev("toast('A notice with nothing to press.', null, null, 60000)"); await key("Escape");
+  const stayed = (await ev(names)).join() === after.join() && await up(); await key("Escape");
+  ok(stayed === "block" && await up() === "none", "an Escape that puts a row back leaves a notice alone, and the next Escape closes it", stayed);
   for (const k of [" ", "ArrowDown", "ArrowDown", " "]) await key(k);
   const drop = await hears(after[0], " dropped at position 3 of " + n), now = await ev(names);
   ok(drop.all && now[2] === after[0] && now[0] === after[1], "dropping two places further down is said, and done", [drop, now]);
@@ -289,9 +295,11 @@ try {
   ok(csv.trim().split(/\r?\n/).length === 121 && ranked === 30, "the CSV has all 120 people, and a rank for the 30 who were ordered", ranked);
 
   await click("#mxswitch"); await showing("maxfolio"); await sweep("Maxfolio");
+  await ev("toast('A notice with nothing to press.')"); await key("Escape");
+  ok(await up() === "none", "Esc closes a notice on a screen without cards, too");
   await click("#mxdeal"); await showing("triage"); await sweep("Maxfolio card");
   /* a swipe gets an answer. It's heard, it stays up long enough to read, and it leaves when the next person is passed over */
-  const mine = await ev("(() => { const e = S.current(); return { job: e.job, task: e.task }; })()"), up = () => ev("getComputedStyle(document.querySelector('#toast')).display");
+  const mine = await ev("(() => { const e = S.current(); return { job: e.job, task: e.task }; })()");
   await key("ArrowUp"); const answer = await hears("You're now " + mine.job, "Nobody interviewed you. First task: " + mine.task + ".");
   ok(answer.all, "in Maxfolio a screen reader hears the job you took, and what it starts with", answer.said);
   ok(await ev("(() => { const s = document.querySelector('#statbar'); return s.innerText.endsWith(" + JSON.stringify("you're now " + mine.job) + ") && s.scrollWidth <= s.clientWidth; })()"), "and the line above the card says whose job it is now, in full where there's room", await words("#statbar"));
@@ -308,6 +316,18 @@ try {
   ok(await up() === "none", "and a tap sends it away");
   await key("ArrowDown"); await see("S.decisions === 4 && getComputedStyle(document.querySelector('#toast')).display === 'block'"); await key("Escape");
   ok(await up() === "none", "and so does Escape, for anyone who isn't tapping");
+  /* Z takes a swipe back, and in Maxfolio its job and its answer go with it: first the post, then a job taken in its place, then every swipe before */
+  const held = async (job) => { const line = await words("#statbar"); return job ? line.endsWith("you're now " + job) : !line.includes("you're now"); }, longJob = await ev("practice.job");
+  await key("z"); await see("S.decisions === 3"); await key("ArrowUp"); await see("S.decisions === 4 && getComputedStyle(document.querySelector('#toast')).display === 'block'");
+  await key("z"); await see("S.decisions === 3");
+  ok(await up() === "none" && await held(longJob), "Z takes a job back in Maxfolio and its answer with it, and the line above the card says the job before it again", await words("#statbar"));
+  await key("z"); await see("S.decisions === 2"); const firstJob = await held(mine.job);
+  await key("z"); await see("S.decisions === 1"); await key("z"); await see("S.decisions === 0");
+  ok(firstJob && await held(""), "and so on back to the first job, and then to none", await words("#statbar"));
+  /* the fourth job is the one a trick is named for. Its answer waits until that has been read */
+  await ev("practice.meter.n.jobs = 3"); await key("ArrowUp"); await see("!!openModal");
+  const named = await words("#modalbody h2"), waits = await up(); await key("Escape"); await see("!openModal && getComputedStyle(document.querySelector('#toast')).display === 'block'");
+  ok(named === "Credential theatre" && waits === "none" && (await words("#toast")).includes("First task: " + mine.task + "."), "when a trick is named for a swipe, the swipe's answer waits until that has been read", [named, waits, await words("#toast")]);
   await cmd("Emulation.clearDeviceMetricsOverride"); await see("innerWidth !== 375");
   await click("#mxswitch"); await showing("results");
   ok(/120/.test(await words("#resstats")), "the list is back after Maxfolio", await words("#resstats"));

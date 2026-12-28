@@ -27,7 +27,7 @@ const factory = compileFunction(CORE + `
            DuelRun, duelConsistent, RANK_THRESHOLDS, rankMethodsFor, exportCSV, exportJSON, importWinnowJSON,
            safeHref, PLATFORMS, KINDS, verbOf, stepsFor, profileUrl, profileFromUrl, nameOf, wrapPoints, withPlatform, EXPORT_FILE, parseExport, fixMeta,
            peopleFromConnector, relationOf, buildPlan, recordApplied, recordUndone, takeResult, linkFor, makeStore,
-           PATTERNS, Meter, MX, dealPeople, countsFor, saysBack, readingTime, POST_FILE, postTimes, postStats };
+           PATTERNS, Meter, MX, dealPeople, countsFor, saysBack, readingTime, jobHeld, POST_FILE, postTimes, postStats };
 `, [], { filename: "index.html", lineOffset: html.slice(0, html.indexOf(CORE)).split("\n").length - 1 });      // so an error names the page's own line
 const W = factory();
 
@@ -748,6 +748,11 @@ section("Maxfolio: what a swipe gets back");
   const all = W.dealPeople(W.mulberry32(7), 40, 0).flatMap(e => ["t1", "t2", "t3"].map(k => W.saysBack(e, k)));
   ok(all.every(s => !/undefined|null|NaN|  |\.\./.test(s)) && all.filter(Boolean).length > 80, "whoever is dealt, no answer has a hole in it (" + all.filter(Boolean).length + " answers from 40 people)");
   ok(W.readingTime("Nothing to undo.") === 2600 && W.readingTime("x".repeat(150)) === 9000, "a long answer stays up long enough to read: 60 ms a letter, and never under 2.6 seconds");
+  /* five people in a row: take a job, connect, ask for someone else, pass, take another job, and then take it all back */
+  const s = new W.SessionEngine().init(["a", "b", "c", "d", "e"].map((n, i) => Object.assign(W.makeEntry(n), { job: "job " + i })), W.PRESETS.maxfolio), held = [W.jobHeld(s)];
+  const then = (...steps) => { for (const step of steps) s[step[0]](step[1]); held.push(W.jobHeld(s)); };
+  then(["assign", "t2"]); then(["assign", "t1"], ["skip"], ["assign", "bin"]); then(["assign", "t2"]); then(["undo"]); then(["undo"], ["undo"], ["undo"]); then(["undo"]);
+  ok(held.join("|") === "|job 0|job 0|job 4|job 0|job 0|", "the job you hold is the last one you took and haven't taken back, whatever else you did in between (" + held.map((j) => j || "none").join(", ") + ")");
 }
 
 section("Maxfolio: the Normalcy Meter");

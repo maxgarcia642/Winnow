@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-s08kKf8hej66jQVg9FIMCaFWFxS9ibm7r6Ch6ocQ+Zzc+FNv8awPi6GeUvWF1R/6'; style-src 'sha384-NzerNihahvZVZyyje0rKSvuJ63Q8vRPqX2LEG1zhIEsDsG5/1Cyl9AE/NeKax0vW'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha384-3nMgCZjbQAwJ4SG9t+SFxXl3HXp2uSktBTqiX1pegfcmslKCnk/xf4HPfTQpo4GB'; style-src 'sha384-NzerNihahvZVZyyje0rKSvuJ63Q8vRPqX2LEG1zhIEsDsG5/1Cyl9AE/NeKax0vW'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Winnow with Maxfolio</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -1238,6 +1238,11 @@ function saysBack(e, pile){
 }
 /* how long a notice stays up: about 17 letters a second, and never less than the 2.6 seconds a short one gets */
 const readingTime = (text) => Math.max(2600, 60 * text.length);
+/* the job you hold in Maxfolio: the last one you took and haven't taken back */
+function jobHeld(s){
+  const last = s.undoStack.filter((a) => a.kind === "assign" && a.tierKey === "t2").pop();
+  return last ? s.byId.get(last.id).job : "";
+}
 
 /* ---------- when you post, from your own export. Only the times are used, never the words ---------- */
 const POST_FILE = /(^|\/)(tweets?(-part\d+)?\.js|posts_\d+\.json|your_posts[^\/]*\.json|user_data[^\/]*\.json|outbox\.json|(posts|comments|shares)\.csv)$/i;
@@ -1541,6 +1546,9 @@ function modal(build, onClose){
   const f = body.querySelector("button, input, select"); if (f) f.focus();
   return close;
 }
+/* Esc sends away a notice with nothing to press, on every screen, as a tap on it does. An Esc that has done something else leaves the notice alone:
+   the one that closes a dialog never gets this far, and the one that puts a grabbed row back says it's been dealt with */
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented && !$("#toast button")) hideToast(); });
 function show(screenId){
   $$(".screen").forEach(s => s.classList.remove("active"));
   const s = $("#" + screenId), head = s.querySelector("h1"); s.classList.add("active");
@@ -1911,6 +1919,7 @@ function flyOff(d, after){
 function doUndo(){
   if (busy) return;
   const a = S.undo(), onCard = a && (a.kind === "assign" || a.kind === "skip"); if (!a){ toast("Nothing to undo."); return; }
+  if (parked){ practice.job = jobHeld(S); hideToast(); }      // in Maxfolio a swipe you take back takes its job and its answer with it
   touched(); renderCard(); sayCard("Undone."); if (!onCard) toast(undoneText(a));      // that far back it's about a pile, which you can't see from here
 }
 function doSkip(){
@@ -1955,7 +1964,6 @@ document.addEventListener("keydown", (e) => {
   }
   else if (e.key === "z" || e.key === "Z"){ e.preventDefault(); doUndo(); }
   else if (e.key === "s" || e.key === "S"){ e.preventDefault(); doSkip(); }
-  else if (e.key === "Escape" && !$("#toast button")) hideToast();      // a notice with nothing to press leaves, as it does when it's tapped
 });
 
 /* gestures (FR-5, FR-6): pointer events, 4-direction, velocity, triple-tap */
@@ -2587,15 +2595,15 @@ function showMaxfolio(){
   show("screen-maxfolio");
 }
 function explain(p){ return [el("p", null, p.how), el("p", null, el("b", null, "To be fair: "), p.but), el("p", { class: "muted small" }, p.src)]; }
-function caught(p){
+function caught(p, after){                // after = what's done once it has been read, if anything
   modal((m, close) => m.append(el("h2", null, p.name), el("p", null, el("b", null, p.felt)), ...explain(p),
-    el("div", { class: "row" }, el("button", { class: "primary", onclick: close }, "Carry on"), el("button", { onclick: () => { close(); showMaxfolio(); } }, "See the meter"))));
+    el("div", { class: "row" }, el("button", { class: "primary", onclick: close }, "Carry on"), el("button", { onclick: () => { close(); showMaxfolio(); } }, "See the meter"))), after);
 }
 function practised(e, to){                // to = the pile they went to, or null if you asked for someone else
-  const pile = to && to.key, trick = practice.meter.count(countsFor(e, pile)), back = saysBack(e, pile);
+  const pile = to && to.key, trick = practice.meter.count(countsFor(e, pile)), back = saysBack(e, pile), say = back && (() => toast(back, null, null, readingTime(back)));
   if (pile === "t2"){ practice.job = e.job; renderStats(); fitCard(); }      // the line above the card has more to say now, and may need more room
   hideToast();                             // the last answer was about someone else
-  if (trick) caught(trick); else if (back) toast(back, null, null, readingTime(back));
+  if (trick) caught(trick, say); else if (say) say();      // when a trick is named for this swipe, its answer waits until that has been read
 }
 
 /* ---------- when you post ---------- */

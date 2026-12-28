@@ -18,6 +18,7 @@ Winnow can now make the changes, not just the list ([ADR-004](docs/adr/ADR-004-c
 - **Help** behind the ? in the title bar. Step 2 now says where the circles come from.
 - **Results so far**: leave the cards at any point, apply what you've sorted, and carry on later.
 - The piles under the card are buttons, for anyone who can't or doesn't want to swipe.
+- A notice with nothing to press goes away when you tap it or press Esc, on every screen.
 - Installs as before, now with icons for phones and launchers that don't take SVG, and saved sessions from rc.2 still open.
 - The README opens with a moving picture of the app, recorded with the made-up people.
 - **For anyone who wants to help**: [how to contribute](CONTRIBUTING.md), forms for bugs, ideas and exports that won't load, a [release checklist](docs/RELEASING.md), and a list of [where the app differs from its plan](docs/README.md).
