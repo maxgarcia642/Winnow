@@ -1,0 +1,13 @@
+{
+  "client_id": "https://maxgarcia642.github.io/Winnow/client-metadata.json",
+  "client_name": "Winnow",
+  "client_uri": "https://maxgarcia642.github.io/Winnow/",
+  "logo_uri": "https://maxgarcia642.github.io/Winnow/icon.svg",
+  "redirect_uris": ["https://maxgarcia642.github.io/Winnow/connect.html"],
+  "scope": "atproto repo:app.bsky.graph.follow?action=create&action=delete",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "application_type": "web",
+  "dpop_bound_access_tokens": true
+}

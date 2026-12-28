@@ -1,0 +1,60 @@
+name: An export file won't load
+description: Winnow can't read your export, or people are missing from it. These reports go first.
+title: "Export: "
+labels: [parser-break]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please don't attach your export.** It's a list of real people. A short sample with made-up names is enough.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Which platform is it from?
+      options:
+        - Instagram
+        - X
+        - TikTok
+        - LinkedIn
+        - Facebook
+        - YouTube
+        - Mastodon
+        - Reddit
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When did you ask for the export, and in which format?
+      placeholder: December 2026, JSON
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: What did Winnow say?
+      description: The lines under the drop box. Change any names in them.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Which files are in it?
+      description: The folder and file names around the followers list, if it's a ZIP.
+      placeholder: connections/followers_and_following/followers_1.json
+  - type: textarea
+    id: sample
+    attributes:
+      label: A sample with made-up names
+      description: Copy the first two or three people from the file and replace every real name, handle, link and number. Leave everything else exactly as it is.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Before you send it
+      options:
+        - label: Every name, handle, link and number in this report is made up.
+          required: true

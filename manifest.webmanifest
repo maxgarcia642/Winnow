@@ -1,0 +1,15 @@
+{
+  "name": "Winnow with Maxfolio",
+  "short_name": "Winnow",
+  "description": "Keep the people who matter; set the noise gently aside. A fully client-side social network triage and ranking tool.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f5",
+  "theme_color": "#d7d7d9",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
